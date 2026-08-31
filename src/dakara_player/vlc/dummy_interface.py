@@ -103,14 +103,7 @@ class Meta:
 
 @dataclass
 class Instance:
-    parameter_0: InitVar[str | None] = None
-    parameter_1: InitVar[str | None] = None
-    parameter_2: InitVar[str | None] = None
-    parameter_3: InitVar[str | None] = None
-    parameters: list[str] = field(init=False)
-
-    def __post_init__(self, parameter_0, parameter_1, parameter_2, parameter_3):
-        self.parameters = [parameter_0, parameter_1, parameter_2, parameter_3]
+    parameters: list[str] | None = None
 
     def media_player_new(self) -> "MediaPlayer":
         return MediaPlayer()

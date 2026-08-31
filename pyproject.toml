@@ -79,4 +79,4 @@ select = ["E", "F", "W", "B"]
 ignore = []
 
 [tool.mypy]
-mypy_path = "src/dakara_base/stubs"
+mypy_path = "stubs"

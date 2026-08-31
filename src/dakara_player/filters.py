@@ -1,4 +1,4 @@
-def filter_duration_hhmm(duration):
+def filter_duration_hhmm(duration: int | None) -> str:
     """Format a duration as hours and minutes.
 
     Args:
@@ -26,7 +26,7 @@ def filter_duration_hhmm(duration):
     return f"{minutes:d}"
 
 
-def filter_duration_ss(duration):
+def filter_duration_ss(duration: int | None) -> str:
     """Format a duration as seconds.
 
     Args:

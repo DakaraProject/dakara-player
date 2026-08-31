@@ -1,10 +1,16 @@
 """Manage the player."""
 
 import logging
+from dataclasses import dataclass
+
+from dakara_player.font import FontLoader
+from dakara_player.media_player.base import MediaPlayer
+from dakara_player.web_client import HTTPClientDakara, WebSocketClientDakara
 
 logger = logging.getLogger("dakara_manager")
 
 
+@dataclass
 class DakaraManager:
     """Manager for the Dakara player.
 
@@ -21,13 +27,12 @@ class DakaraManager:
             Dakara server for the Websocket protocol.
     """
 
-    def __init__(self, font_loader, media_player, client_http, client_websocket):
-        # set modules up
-        self.font_loader = font_loader
-        self.media_player = media_player
-        self.client_http = client_http
-        self.client_websocket = client_websocket
+    font_loader: FontLoader
+    media_player: MediaPlayer
+    client_http: HTTPClientDakara
+    client_websocket: WebSocketClientDakara
 
+    def __post_init__(self):
         # set player callbacks
         self.media_player.set_callback(
             "started_transition", self.handle_started_transition
@@ -46,7 +51,7 @@ class DakaraManager:
         self.client_websocket.set_callback("command", self.do_command)
         self.client_websocket.set_callback("connection_lost", self.play_idle_screen)
 
-    def handle_error(self, playlist_entry_id, message):
+    def handle_error(self, playlist_entry_id: int, message: str) -> None:
         """Callback when a media player error occurs.
 
         Args:
@@ -55,7 +60,7 @@ class DakaraManager:
         """
         self.client_http.post_player_error(playlist_entry_id, message)
 
-    def handle_finished(self, playlist_entry_id):
+    def handle_finished(self, playlist_entry_id: int) -> None:
         """Callback when a playlist entry finishes.
 
         Args:
@@ -63,7 +68,7 @@ class DakaraManager:
         """
         self.client_http.put_status_finished(playlist_entry_id)
 
-    def handle_started_transition(self, playlist_entry_id):
+    def handle_started_transition(self, playlist_entry_id: int) -> None:
         """Callback when the transition of a playlist entry starts.
 
         Args:
@@ -71,7 +76,7 @@ class DakaraManager:
         """
         self.client_http.put_status_started_transition(playlist_entry_id)
 
-    def handle_started_song(self, playlist_entry_id):
+    def handle_started_song(self, playlist_entry_id: int) -> None:
         """Callback when the song of a playlist entry starts.
 
         Args:
@@ -79,7 +84,7 @@ class DakaraManager:
         """
         self.client_http.put_status_started_song(playlist_entry_id)
 
-    def handle_could_not_play(self, playlist_entry_id):
+    def handle_could_not_play(self, playlist_entry_id: int) -> None:
         """Callback when a playlist entry could not play.
 
         Args:
@@ -87,7 +92,7 @@ class DakaraManager:
         """
         self.client_http.put_status_could_not_play(playlist_entry_id)
 
-    def handle_paused(self, playlist_entry_id, timing):
+    def handle_paused(self, playlist_entry_id: int, timing: int) -> None:
         """Callback when the player is paused.
 
         Args:
@@ -96,7 +101,7 @@ class DakaraManager:
         """
         self.client_http.put_status_paused(playlist_entry_id, timing)
 
-    def handle_resumed(self, playlist_entry_id, timing):
+    def handle_resumed(self, playlist_entry_id: int, timing: int) -> None:
         """Callback when the player resumed playing.
 
         Args:
@@ -105,7 +110,7 @@ class DakaraManager:
         """
         self.client_http.put_status_resumed(playlist_entry_id, timing)
 
-    def handle_updated_timing(self, playlist_entry_id, timing):
+    def handle_updated_timing(self, playlist_entry_id: int, timing: int) -> None:
         """Callback when the player updated its timing.
 
         Args:
@@ -114,7 +119,7 @@ class DakaraManager:
         """
         self.client_http.put_status_update_timing(playlist_entry_id, timing)
 
-    def play_playlist_entry(self, playlist_entry):
+    def play_playlist_entry(self, playlist_entry: dict) -> None:
         """Play the requested playlist entry.
 
         Args:
@@ -122,14 +127,14 @@ class DakaraManager:
         """
         self.media_player.set_playlist_entry(playlist_entry)
 
-    def play_idle_screen(self):
+    def play_idle_screen(self) -> None:
         """Play the idle screen."""
         # skip currently playing file if any
         self.media_player.skip(no_callback=True)
 
         self.media_player.play("idle")
 
-    def do_command(self, command):
+    def do_command(self, command: str) -> None:
         """Execute a player command.
 
         Args:

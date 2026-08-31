@@ -2,7 +2,8 @@
 
 from functools import cache
 
-ATTEMPTS = 10
+ATTEMPTS: int = 10
+"""Number of seconds between two connection attempts."""
 
 
 @cache

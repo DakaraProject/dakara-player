@@ -2,7 +2,7 @@
 
 import logging
 import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 
 from dakara_base.config import (
     Config,
@@ -24,7 +24,10 @@ from dakara_player.user_resources import create_resource_files
 from dakara_player.version import __date__, __version__
 
 CONFIG_FILE = "player.yaml"
+"""Dakara player config file name."""
+
 CONFIG_PREFIX = "DAKARA"
+"""Dakara player config environment variables prefix."""
 
 
 logger = logging.getLogger(__name__)
@@ -45,7 +48,7 @@ handle_parameter_error = generate_exception_handler(
 )
 
 
-def get_parser():
+def get_parser() -> ArgumentParser:
     """Get a parser.
 
     Returns:
@@ -114,7 +117,7 @@ def get_parser():
     return parser
 
 
-def play(args):
+def play(args: Namespace):
     """Run the player.
 
     Args:
@@ -138,7 +141,7 @@ def play(args):
         dakara.run()
 
 
-def create_config(args):
+def create_config(args: Namespace):
     """Create the config file.
 
     Args:
@@ -149,7 +152,7 @@ def create_config(args):
     logger.info("Please edit this file")
 
 
-def create_resources(args):
+def create_resources(args: Namespace):
     """Create resource files.
 
     Args:

@@ -51,17 +51,21 @@ class TestInstance:
         """Test to create instance with arguments."""
         assert (
             vlc.Instance(
-                "--vout=vdummy",
-                "--aout=adummy",
-                "--text-renderer=tdummy",
+                [
+                    "--vout=vdummy",
+                    "--aout=adummy",
+                    "--text-renderer=tdummy",
+                ]
             )
             is not None
         )
         assert (
             vlc_dummy.Instance(
-                "--vout=vdummy",
-                "--aout=adummy",
-                "--text-renderer=tdummy",
+                [
+                    "--vout=vdummy",
+                    "--aout=adummy",
+                    "--text-renderer=tdummy",
+                ]
             )
             is not None
         )

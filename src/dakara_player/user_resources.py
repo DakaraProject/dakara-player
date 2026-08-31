@@ -1,7 +1,8 @@
 """Manage the user resource directory and files."""
 
 import logging
-from importlib.resources import files
+from importlib.resources import as_file, files
+from pathlib import Path
 from shutil import copy
 
 from dakara_base.directory import directories
@@ -10,7 +11,7 @@ from dakara_base.utils import strtobool
 logger = logging.getLogger(__name__)
 
 
-def copy_resource(package, destination, force):
+def copy_resource(package: str, destination: Path, force: bool) -> None:
     """Copy the content of one resource directory.
 
     Args:
@@ -33,14 +34,15 @@ def copy_resource(package, destination, force):
     destination.mkdir(parents=True, exist_ok=True)
 
     for resource in files(package).iterdir():
-        # ignore Python files
-        if resource.name.startswith("__"):
-            continue
+        with as_file(resource) as file:
+            # ignore Python files
+            if file.name.startswith("__"):
+                continue
 
-        copy(resource, destination)
+            copy(file, destination)
 
 
-def create_resource_files(force=False):
+def create_resource_files(force: bool = False) -> None:
     """Copy the resource files to user directory.
 
     Args:

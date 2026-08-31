@@ -2,15 +2,24 @@
 
 import json
 import logging
+from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
+from typing import Sequence
 
 from dakara_base.exceptions import DakaraError
-from jinja2 import ChoiceLoader, Environment, FileSystemLoader, PackageLoader
+from jinja2 import (
+    BaseLoader,
+    ChoiceLoader,
+    Environment,
+    FileSystemLoader,
+    PackageLoader,
+)
 
 from dakara_player.filters import filter_duration_hhmm, filter_duration_ss
 
 ICON_MAP_FILE = "line-awesome.json"
+"""Name of the icon map file."""
 
 LINK_TYPE_NAMES = {
     "OP": "Opening",
@@ -18,10 +27,12 @@ LINK_TYPE_NAMES = {
     "IN": "Insert song",
     "IS": "Image song",
 }
+"""Mapping between link type short and long versions."""
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass
 class TextGenerator:
     """Generator for text screens.
 
@@ -66,18 +77,13 @@ class TextGenerator:
         icon_map (dict): Map of icons. Keys are icon name, values are icon character.
     """
 
-    def __init__(self, package, directory=None, filenames=None):
-        self.package = package
-        self.directory = directory or Path()
-        self.filenames = filenames or {}
+    package: str
+    directory: Path = field(default_factory=Path)
+    filenames: dict = field(default_factory=dict)
+    environment: Environment | None = field(init=False, default=None)
+    icon_map: dict = field(init=False, default_factory=dict)
 
-        # Jinja2 elements
-        self.environment = None
-
-        # icon map
-        self.icon_map = {}
-
-    def load(self):
+    def load(self) -> None:
         """Load the different parts of the class.
 
         Here are the actions with side effect.
@@ -88,12 +94,12 @@ class TextGenerator:
         # load templates
         self.load_templates()
 
-    def load_icon_map(self):
+    def load_icon_map(self) -> None:
         """Load the icon map."""
         with as_file(files("dakara_player.resources").joinpath(ICON_MAP_FILE)) as file:
             self.icon_map = json.loads(file.read_text())
 
-    def load_templates(self):
+    def load_templates(self) -> None:
         """Set up Jinja environment."""
         logger.debug("Loading text templates")
 
@@ -120,15 +126,17 @@ class TextGenerator:
         for name, file_name in self.filenames.items():
             self.check_template(name, file_name)
 
-    def get_environment_loaders(self):
+    def get_environment_loaders(self) -> Sequence[BaseLoader]:
         """Return the different loaders used by Jinja.
 
         Returns:
             list: List of the different loaders.
         """
+        assert self.environment is not None
+        assert type(self.environment.loader) is ChoiceLoader
         return self.environment.loader.loaders
 
-    def check_template(self, template_name, file_name):
+    def check_template(self, template_name: str, file_name: str) -> None:
         """Check if a template is accessible either custom or default.
 
         Args:
@@ -157,7 +165,7 @@ class TextGenerator:
             f"No {template_name} text template file found for '{file_name}'"
         )
 
-    def convert_icon(self, name):
+    def convert_icon(self, name: str) -> str:
         """Convert the name of an icon to its code.
 
         Args:
@@ -172,7 +180,7 @@ class TextGenerator:
         return chr(int(self.icon_map.get(name, "0020"), 16))
 
     @staticmethod
-    def convert_link_type_name(link_type):
+    def convert_link_type_name(link_type: str) -> str:
         """Convert the short name of a link type to its long name.
 
         Args:
@@ -183,7 +191,7 @@ class TextGenerator:
         """
         return LINK_TYPE_NAMES[link_type]
 
-    def get_text(self, template_name, data):
+    def get_text(self, template_name: str, data: dict) -> str:
         """Generate the text for the desired template.
 
         Args:
@@ -193,12 +201,13 @@ class TextGenerator:
         Returns:
             str: Generated text from the template with provided values.
         """
+        assert self.environment is not None
         return self.environment.get_template(self.filenames[template_name]).render(
             **data
         )
 
 
-def separate_package_last_directory(package):
+def separate_package_last_directory(package: str) -> tuple[str, str]:
     """Separate last directory from package.
 
     Args:

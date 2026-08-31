@@ -6,9 +6,10 @@ from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
-from typing import Any
+from typing import Any, Type
 
 import python_mpv_jsonipc as mpv
+from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import safe
 from packaging.version import Version, parse
@@ -24,13 +25,11 @@ from dakara_player.media_player.base import (
 )
 from dakara_player.mpv.check import is_mpv_available
 
-logger = logging.getLogger(__name__)
-mpv_logger = logging.getLogger("mpv")
-
 SUBTITLE_EXTENSIONS = [
     ".ass",
     ".ssa",
 ]
+"""Known common extensions."""
 
 MPV_ERROR_LEVELS = {
     "fatal": logging.CRITICAL,
@@ -39,6 +38,10 @@ MPV_ERROR_LEVELS = {
     "info": logging.INFO,
     "debug": logging.DEBUG,
 }
+"""Mapping of error levels."""
+
+logger = logging.getLogger(__name__)
+mpv_logger = logging.getLogger("mpv")
 
 
 @dataclass(kw_only=True)
@@ -53,7 +56,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
     player_name = "mpv"
 
     @staticmethod
-    def is_available():
+    def is_available() -> bool:
         """Indicate if mpv is available.
 
         Returns:
@@ -62,7 +65,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         return is_mpv_available()
 
     @staticmethod
-    def get_version():
+    def get_version() -> Version:
         """Get media player version.
 
         mpv versions are in the form "vMAJOR.MINOR.PATCH" for releases, older
@@ -92,7 +95,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         raise VersionNotFoundError("Unable to get mpv version")
 
     @staticmethod
-    def get_class_from_version(version):
+    def get_class_from_version(version: Version) -> "Type[MediaPlayerMpv]":
         """Get the mpv media player class according to installed version.
 
         Args:
@@ -125,7 +128,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         return MediaPlayerMpvOld
 
     @staticmethod
-    def from_version(*args, **kwargs):
+    def from_version(*args, **kwargs) -> "MediaPlayerMpv":
         """Instanciate the right mpv media player class.
 
         Returns:
@@ -186,7 +189,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
     player: mpv.MPV = field(init=False)
     player_data: dict[str, Any] = field(init=False, default_factory=dict)
 
-    def init_player(self, config, tempdir):
+    def init_player(self, config: Config | dict, tempdir: Path) -> None:
         """Initialize the objects of mpv.
 
         Actions performed in this method should not have any side effects
@@ -204,7 +207,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         # player objects
         self.player_data["skip"] = False
 
-    def load_player(self):
+    def load_player(self) -> None:
         """Perform actions with side effects for mpv initialization."""
         # set mpv callbacks
         self.set_mpv_default_callbacks()
@@ -230,7 +233,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.image_display_duration = "inf"
 
     @on_playing_this(["song"], default_return=0)
-    def get_timing(self):
+    def get_timing(self) -> int:
         """Get mpv timing.
 
         Returns:
@@ -241,14 +244,14 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         return int(timing)
 
-    def set_mpv_default_callbacks(self):
+    def set_mpv_default_callbacks(self) -> None:
         """Set mpv default callbacks."""
         self.player.bind_event("end-file", self.handle_end_file)
         self.player.bind_event("start-file", self.handle_start_file)
         self.player.bind_event("pause", self.handle_pause)
         self.player.bind_event("unpause", self.handle_unpause)
 
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if mpv is playing something.
 
         Returns:
@@ -272,7 +275,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         media = playlist[0]
         return media.get("playing", False)
 
-    def is_paused(self):
+    def is_paused(self) -> bool:
         """Query if mpv is paused.
 
         Returns:
@@ -280,7 +283,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         """
         return self.player.pause
 
-    def is_playing_this(self, what):
+    def is_playing_this(self, what: str) -> bool:
         """Query if mpv is playing the requested media type.
 
         It is pretty difficult to get what mpv is/was playing, as it does not
@@ -358,7 +361,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 )
                 continue
 
-    def play(self, what):
+    def play(self, what: str) -> None:
         """Request mpv to play something.
 
         Args:
@@ -401,7 +404,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.set_player_from_dict(data)
 
     @on_playing_this(["transition", "song"])
-    def pause(self):
+    def pause(self) -> None:
         """Request mpv to pause or unpause.
 
         Can only work on transition screens or songs. Pausing should have no
@@ -415,7 +418,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = True
 
     @on_playing_this(["transition", "song"])
-    def resume(self):
+    def resume(self) -> None:
         """Request mpv to resume playing.
 
         Can only work on transition screens or songs. Resuming should have no
@@ -429,7 +432,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = False
 
     @on_playing_this(["song"])
-    def restart(self):
+    def restart(self) -> None:
         """Request to restart the current media.
 
         Can only work on songs.
@@ -440,7 +443,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["transition", "song"])
-    def skip(self, no_callback=False):
+    def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
         Can only work on transition screens or songs. mpv should
@@ -459,7 +462,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.clear_playlist_entry()
 
     @on_playing_this(["song"])
-    def rewind(self):
+    def rewind(self) -> None:
         """Request to rewind a few seconds the media.
 
         Can only work on songs. It cannot rewind before the beginning of the
@@ -478,7 +481,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["song"])
-    def fast_forward(self):
+    def fast_forward(self) -> None:
         """Request to fast forward a few seconds the media.
 
         Can only work on songs. It cannot advance passed the end of the media.
@@ -496,13 +499,13 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
-    def stop_player(self):
+    def stop_player(self) -> None:
         """Request to stop mpv."""
         logger.info("Stopping player")
         self.player.terminate()
         logger.debug("Stopped player")
 
-    def set_playlist_entry_player(self, playlist_entry):
+    def set_playlist_entry_player(self, playlist_entry: dict) -> None:
         """Prepare player for new playlist entry.
 
         Args:
@@ -513,7 +516,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             self.player_data["skip"] = True
 
     @safe
-    def handle_end_file(self, event):
+    def handle_end_file(self, event: dict) -> None:
         """Callback called when a media ends.
 
         This happens when:
@@ -561,7 +564,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         raise InvalidStateError("End file on an undeterminated state")
 
     @safe
-    def handle_log_messages(self, loglevel, component, message):
+    def handle_log_messages(self, loglevel: str, component: str, message: str) -> None:
         """Callback called when a log message occurs.
 
         Direct the message to the logger for Dakara Player. If the level is
@@ -591,7 +594,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 self.skip()
 
     @safe
-    def handle_start_file(self, event):
+    def handle_start_file(self, event: dict) -> None:
         """Callback called when a media starts.
 
         This happens when:
@@ -636,8 +639,10 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         raise InvalidStateError("Start file on an undeterminated state")
 
-    def get_track_id_audio_list(self):
+    def get_track_id_audio_list(self) -> list[int]:
         """Get ID of audio tracks for the current media.
+
+        Note this function is only available for debug purposes.
 
         Returns:
             list of int: ID of audio tracks in the media.
@@ -649,7 +654,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         return audio
 
     @safe
-    def handle_pause(self, event):
+    def handle_pause(self, event: dict) -> None:
         """Callback called when paused.
 
         Args:
@@ -664,7 +669,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         logger.debug("Paused")
 
     @safe
-    def handle_unpause(self, event):
+    def handle_unpause(self, event: dict) -> None:
         """Callback called when unpaused.
 
         If the player is skipping a song, do not handle this event.
@@ -725,7 +730,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
             used by the post 0.33.0 methods.
     """
 
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if mpv is playing something.
 
         Returns:
@@ -738,7 +743,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         current_entries = [e for e in self.player.playlist if e.get("playing")]
         return bool(len(current_entries))
 
-    def was_playing_this(self, what, id):
+    def was_playing_this(self, what: str, id: int) -> bool:
         """Query if mpv was playing the requested internal playlist ID.
 
         Args:
@@ -760,7 +765,9 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         return self.is_playing_this(what, entries[0]["filename"])
 
-    def is_playing_this(self, what, current_media_path=None):
+    def is_playing_this(
+        self, what: str, current_media_path: Path | None = None
+    ) -> bool:
         """Query if mpv is playing the requested media type.
 
         Args:
@@ -789,7 +796,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         return media_path == self.entry.items[what].path
 
     @safe
-    def handle_end_file(self, event):
+    def handle_end_file(self, event: dict) -> None:
         """Callback called when a media ends.
 
         This happens when:
@@ -879,7 +886,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
             player is initializing.
     """
 
-    def set_mpv_default_callbacks(self):
+    def set_mpv_default_callbacks(self) -> None:
         """Set mpv default callbacks.
 
         Some callbacks are binded to a property change, but mpv will call them
@@ -895,7 +902,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         self.player.bind_event("end-file", self.handle_end_file)
         self.player.bind_event("start-file", self.handle_start_file)
 
-    def is_initializing(self):
+    def is_initializing(self) -> bool:
         """Tell if mpv is initializing.
 
         This function is used to prevent execution of property observer
@@ -906,14 +913,14 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         """
         return self.player_data.get("initializing", False)
 
-    def load_player(self):
+    def load_player(self) -> None:
         super().load_player()
 
         # ensure initialization is done
         self.player_data["initializing"] = False
 
     @safe
-    def handle_pause(self, name, paused):
+    def handle_pause(self, name: str, paused: bool) -> None:
         """Callback called when paused or unpaused.
 
         Args:

@@ -1,6 +1,7 @@
 """Manage background images for media players."""
 
 import logging
+from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
 from shutil import copy
@@ -10,6 +11,7 @@ from dakara_base.exceptions import DakaraError
 logger = logging.getLogger(__name__)
 
 
+@dataclass
 class BackgroundLoader:
     """Loader for backgrounds.
 
@@ -66,26 +68,19 @@ class BackgroundLoader:
             background name, the value the background file name.
     """
 
-    def __init__(
-        self,
-        destination,
-        package,
-        directory=None,
-        filenames=None,
-    ):
-        self.destination = destination
-        self.package = package
-        self.directory = directory
-        self.filenames = filenames or {}
-        self.backgrounds = {}
+    destination: Path
+    package: str
+    directory: Path | None = None
+    filenames: dict[str, str] = field(default_factory=dict)
+    backgrounds: dict[str, Path] = field(init=False, default_factory=dict)
 
-    def load(self):
+    def load(self) -> None:
         """Load the backgrounds."""
         logger.debug("Loading backgrounds")
         for name, file_name in self.filenames.items():
             self.backgrounds[name] = self.get_background_path(name, file_name)
 
-    def get_background_path(self, background_name, file_name):
+    def get_background_path(self, background_name: str, file_name: str) -> Path:
         """Get the accurate path of one background
 
         Args:
@@ -112,7 +107,7 @@ class BackgroundLoader:
                 f"No {background_name} background file found for '{file_name}'"
             ) from error
 
-    def copy_custom_background(self, background_name, file_name):
+    def copy_custom_background(self, background_name: str, file_name: str) -> Path:
         """Copy a custom background.
 
         Args:
@@ -126,6 +121,7 @@ class BackgroundLoader:
             FileNotFoundError: If the custom file does not exist (by
                 `shuti.copy`).
         """
+        assert self.directory is not None
         file_path = self.directory / file_name
         output_path = Path(copy(file_path, self.destination))
         logger.debug(
@@ -133,7 +129,7 @@ class BackgroundLoader:
         )
         return output_path
 
-    def copy_default_background(self, background_name, file_name):
+    def copy_default_background(self, background_name: str, file_name: str) -> Path:
         """Copy a default background.
 
         Args:

@@ -5,6 +5,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Callable
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -12,17 +13,19 @@ from dakara_base.safe_workers import Runner, WorkerSafeThread
 
 from dakara_player.font import get_font_loader_class
 from dakara_player.manager import DakaraManager
+from dakara_player.media_player.base import MediaPlayer
 from dakara_player.media_player.mpv import MediaPlayerMpv
 from dakara_player.media_player.vlc import MediaPlayerVlc
 from dakara_player.version import check_version
 from dakara_player.web_client import HTTPClientDakara, WebSocketClientDakara
 
-FontLoader = get_font_loader_class()
-
-MEDIA_PLAYER_CLASSES = {
+MEDIA_PLAYER_CLASSES: dict[str, Callable[..., MediaPlayer]] = {
     "mpv": MediaPlayerMpv.from_version,
     "vlc": MediaPlayerVlc,
 }
+"""List of media player classes."""
+
+FontLoader = get_font_loader_class()
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +40,7 @@ class DakaraPlayer(Runner):
 
     config: Config | dict
 
-    def init_runner(self):
+    def init_runner(self) -> None:
         """Initialization.
 
         Creates the worker stop event.
@@ -48,12 +51,12 @@ class DakaraPlayer(Runner):
         # inform the user
         logger.debug("Started main")
 
-    def load(self):
+    def load(self) -> None:
         """Execute side-effect actions."""
         # check version
         check_version()
 
-    def run(self):
+    def run(self) -> None:
         """Launch the worker and wait for the end."""
         self.run_safe(DakaraWorker, config=self.config)
 
@@ -68,7 +71,7 @@ class DakaraWorker(WorkerSafeThread):
 
     config: Config | dict
 
-    def init_worker(self):
+    def init_worker(self) -> None:
         """Initialization.
 
         Load the config and set the logger loglevel.
@@ -82,7 +85,7 @@ class DakaraWorker(WorkerSafeThread):
         # inform the user
         logger.debug("Starting Dakara worker")
 
-    def get_media_player_class(self):
+    def get_media_player_class(self) -> Callable[..., MediaPlayer]:
         """Get the class of the requested media player.
 
         Fallback to VLC if none was provided in config. If the requested media
@@ -102,7 +105,7 @@ class DakaraWorker(WorkerSafeThread):
                 "No media player for '{}'".format(media_player_name)
             ) from error
 
-    def run(self):
+    def run(self) -> None:
         """Worker main method.
 
         It sets up the different workers and uses them as context managers,
@@ -171,6 +174,7 @@ class DakaraWorker(WorkerSafeThread):
             )
 
             # start the worker timer
+            assert websocket_client.timer is not None
             websocket_client.timer.start()
 
             # wait for stop event

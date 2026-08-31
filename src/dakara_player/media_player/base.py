@@ -6,12 +6,13 @@ from dataclasses import dataclass, field
 from functools import wraps
 from pathlib import Path
 from threading import Timer
-from typing import Callable, ClassVar
+from typing import Any, Callable, ClassVar
 
 from dakara_base.config import Config
 from dakara_base.directory import directories
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import Worker
+from packaging.version import Version
 
 from dakara_player.background import BackgroundLoader
 from dakara_player.text import TextGenerator
@@ -97,7 +98,7 @@ class MediaPlayer(Worker, ABC):
             bool: `True` if the media player is useable.
         """
 
-    def init_worker(self):
+    def init_worker(self) -> None:
         """Initialize the base objects of the media player.
 
         Actions performed in this method should not have any side effects
@@ -165,7 +166,7 @@ class MediaPlayer(Worker, ABC):
         # call specialized constructor
         self.init_player(self.config, self.tempdir)
 
-    def init_player(self, config, tempdir):
+    def init_player(self, config: Config | dict, tempdir: Path) -> None:
         """Initialize the objects of the specific media player.
 
         Actions performed in this method should not have any side effects
@@ -178,7 +179,7 @@ class MediaPlayer(Worker, ABC):
             tempdir (pathlib.Path): Path of the temporary directory.
         """
 
-    def load(self):
+    def load(self) -> None:
         """Perform base actions with side effects for media player initialization."""
         # check kara folder
         self.check_kara_folder_path()
@@ -196,7 +197,7 @@ class MediaPlayer(Worker, ABC):
         # load player-specific elements
         self.load_player()
 
-    def load_player(self):
+    def load_player(self) -> None:
         """Perform actions with side effects for specialized media player
         initialization.
 
@@ -204,7 +205,7 @@ class MediaPlayer(Worker, ABC):
         """
 
     @abstractmethod
-    def get_timing(self):
+    def get_timing(self) -> int:
         """Get media player timing.
 
         Must be overriden.
@@ -213,10 +214,11 @@ class MediaPlayer(Worker, ABC):
             int: Current song timing in seconds if a song is playing, or 0 when
                 idle or during transition screen.
         """
+        raise NotImplementedError
 
     @staticmethod
     @abstractmethod
-    def get_version():
+    def get_version() -> Version:
         """Get media player version.
 
         Must be overriden.
@@ -224,9 +226,10 @@ class MediaPlayer(Worker, ABC):
         Returns:
             packaging.version.Version: Parsed version of the media player.
         """
+        raise NotImplementedError
 
     @classmethod
-    def get_version_str(cls):
+    def get_version_str(cls) -> str:
         """Get media player formatted version.
 
         Returns:
@@ -240,7 +243,7 @@ class MediaPlayer(Worker, ABC):
             return "unknown version"
 
     @abstractmethod
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if the media player is playing something.
 
         Must be overriden.
@@ -248,9 +251,10 @@ class MediaPlayer(Worker, ABC):
         Returns:
             bool: `True` if the media player is playing something.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def is_paused(self):
+    def is_paused(self) -> bool:
         """Query if the media player is paused.
 
         Must be overriden.
@@ -258,9 +262,10 @@ class MediaPlayer(Worker, ABC):
         Returns:
             bool: `True` if the media player is paused.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def is_playing_this(self, what):
+    def is_playing_this(self, what: str) -> bool:
         """Query if the media player is playing the requested media type.
 
         Must be overriden.
@@ -273,9 +278,10 @@ class MediaPlayer(Worker, ABC):
         Returns:
             bool: `True` if the media player is playing the requested type.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def play(self, what):
+    def play(self, what: str) -> None:
         """Request the media player to play something.
 
         Must be overriden.
@@ -283,9 +289,10 @@ class MediaPlayer(Worker, ABC):
         Args:
             what (str): What media to play.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def pause(self):
+    def pause(self) -> None:
         """Request the media player to pause.
 
         Can only work on transition screens or songs. Pausing should have no
@@ -293,9 +300,10 @@ class MediaPlayer(Worker, ABC):
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def resume(self):
+    def resume(self) -> None:
         """Request the media player to resume playing.
 
         Can only work on transition screens or songs. Resuming should have no
@@ -303,18 +311,20 @@ class MediaPlayer(Worker, ABC):
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def restart(self):
+    def restart(self) -> None:
         """Request to restart the current media.
 
         Can only work on songs.
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def skip(self, no_callback=False):
+    def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
         Can only work on transition screens or songs. The media player should
@@ -326,33 +336,37 @@ class MediaPlayer(Worker, ABC):
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def rewind(self):
+    def rewind(self) -> None:
         """Request to rewind a few seconds the media.
 
         Can only work on songs. It cannot rewind before the beginning of the media.
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def fast_forward(self):
+    def fast_forward(self) -> None:
         """Request to fast forward a few seconds the media.
 
         Can only work on songs. It cannot advance passed the end of the media.
 
         Must be overriden.
         """
+        raise NotImplementedError
 
     @abstractmethod
-    def stop_player(self):
+    def stop_player(self) -> None:
         """Request to stop the media player.
 
         Must be overriden.
         """
+        raise NotImplementedError
 
-    def set_playlist_entry(self, playlist_entry, autoplay=True):
+    def set_playlist_entry(self, playlist_entry: dict, autoplay: bool = True) -> None:
         """Prepare playlist entry base data to be played.
 
         Prepare all media objects, subtitles, etc. for being played, for the
@@ -385,19 +399,19 @@ class MediaPlayer(Worker, ABC):
         if autoplay:
             self.play("transition")
 
-    def set_playlist_entry_player(self, playlist_entry):
+    def set_playlist_entry_player(self, playlist_entry: dict) -> None:
         """Prepare player for new playlist entry.
 
         Args:
             playlist_entry (dict): Playlist entry object.
         """
 
-    def clear_playlist_entry(self):
+    def clear_playlist_entry(self) -> None:
         """Clean playlist entry base data."""
         logger.debug("Clearing internal memory")
         self.entry = None
 
-    def set_callback(self, name, callback):
+    def set_callback(self, name: str, callback: Callable) -> None:
         """Set callback to the media player.
 
         Args:
@@ -406,14 +420,14 @@ class MediaPlayer(Worker, ABC):
         """
         self.callbacks[name] = callback
 
-    def check_kara_folder_path(self):
+    def check_kara_folder_path(self) -> None:
         """Check if the karaoke folder exists."""
         if not self.kara_folder_path.exists():
             raise KaraFolderNotFound(
                 'Karaoke folder "{}" does not exist'.format(self.kara_folder_path)
             )
 
-    def check_is_available(self):
+    def check_is_available(self) -> None:
         """Check if the media player is installed and useable."""
         # check the target player is available
         if not self.is_available():
@@ -421,7 +435,7 @@ class MediaPlayer(Worker, ABC):
                 "{} is not available".format(self.player_name)
             )
 
-    def set_default_callbacks(self):
+    def set_default_callbacks(self) -> None:
         """Set dummy callbacks that have to be defined externally."""
         self.set_callback("started_transition", lambda playlist_entry_id: None)
         self.set_callback("started_song", lambda playlist_entry_id: None)
@@ -432,7 +446,7 @@ class MediaPlayer(Worker, ABC):
         self.set_callback("error", lambda playlist_entry_id, message: None)
         self.set_callback("updated_timing", lambda playlist_entry_id, timing: None)
 
-    def exit_worker(self, *args, **kwargs):
+    def exit_worker(self, *args, **kwargs) -> None:
         """Exit the worker.
 
         If `warn_long_exit` was `True` during initialization, send a warning
@@ -454,11 +468,11 @@ class MediaPlayer(Worker, ABC):
             timer_stop_player_too_long.cancel()
 
     @classmethod
-    def warn_stop_player_too_long(cls):
+    def warn_stop_player_too_long(cls) -> None:
         """Notify the user that the player takes too long to stop."""
         logger.warning("{} takes too long to stop".format(cls.player_name))
 
-    def generate_text(self, what, **kwargs):
+    def generate_text(self, what: str, **kwargs) -> Path:
         """Generate text screens for the requested action.
 
         Args:
@@ -503,7 +517,7 @@ class MediaPlayer(Worker, ABC):
         return self.text_paths[what]
 
 
-def on_playing_this(what_list, default_return=None):
+def on_playing_this(what_list: list[str], default_return: Any = None) -> Callable:
     """Decorator for methods that necessitate the player to be playing
     something specifically.
 
