@@ -118,6 +118,9 @@ jobs:
       - name: Install dependencies
         run: pip install -e ".[dev]"
 
+      - name: Run typing checks
+        run: python -m mypy src --check
+
       - name: Run import order checks
         run: python -m isort . --check
 
