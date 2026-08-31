@@ -97,8 +97,8 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
                 MediaPlayerVlc(
                     Event(),
                     Queue(),
-                    Config("DAKARA_PLAYER", config_full),
-                    temp,
+                    config=Config("DAKARA_PLAYER", config_full),
+                    tempdir=temp,
                     warn_long_exit=False,
                 )
             )

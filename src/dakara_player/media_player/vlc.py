@@ -4,6 +4,8 @@ import json
 import logging
 import platform
 import re
+from dataclasses import dataclass, field
+from typing import Callable
 
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import safe
@@ -20,15 +22,15 @@ from dakara_player.media_player.base import (
 )
 from dakara_player.mrl import mrl_to_path
 from dakara_player.vlc.check import is_vlc_available
-from dakara_player.window import DummyWindowManager, WindowManager
+from dakara_player.window import BaseWindowManager, DummyWindowManager, WindowManager
 
 if is_vlc_available():
     import vlc
 
 else:
-    from dakara_player.vlc import dummy_interface as vlc
+    from dakara_player.vlc import dummy_interface as vlc  # type: ignore
 
-    vlc.display_module_warning()
+    vlc.display_module_warning()  # type: ignore
 
 
 METADATA_KEYS_COUNT = len(vlc.Meta.__dict__["_enum_names_"])
@@ -41,6 +43,7 @@ IDLE_DURATION = 3600
 logger = logging.getLogger(__name__)
 
 
+@dataclass(kw_only=True)
 class MediaPlayerVlc(MediaPlayer):
     """Class to manipulate VLC.
 
@@ -85,6 +88,13 @@ class MediaPlayerVlc(MediaPlayer):
 
     player_name = "VLC"
 
+    media_parameters: list[str] = field(init=False)
+    window: BaseWindowManager = field(init=False)
+    instance: vlc.Instance = field(init=False)
+    player: vlc.MediaPlayer = field(init=False)
+    event_manager: vlc.EventManager = field(init=False)
+    vlc_callbacks: dict[str, Callable] = field(init=False, default_factory=dict)
+
     @staticmethod
     def is_available():
         """Indicate if VLC is available.
@@ -124,9 +134,6 @@ class MediaPlayerVlc(MediaPlayer):
         self.instance = get_instance(config_vlc.get("instance_parameters"))
         self.player = self.instance.media_player_new()
         self.event_manager = self.player.event_manager()
-
-        # vlc callbacks
-        self.vlc_callbacks = {}
 
     def load_player(self):
         """Perform actions with side effects for VLC initialization."""
@@ -270,14 +277,19 @@ class MediaPlayerVlc(MediaPlayer):
             ValueError: If the action to play is unknown.
         """
         if what == "idle":
+            assert self.idle_item is not None
             media = get_idle_media(self.idle_item, self.media_parameters)
 
         elif what == "transition":
+            assert self.entry is not None
+            assert type(self.entry.items["transition"]) is MediaPlayerItemTransition
             media = get_transition_media(
                 self.entry.items["transition"], self.media_parameters
             )
 
         elif what == "song":
+            assert self.entry is not None
+            assert type(self.entry.items["song"]) is MediaPlayerItemSong
             media = get_song_media(self.entry.items["song"], self.media_parameters)
 
         else:
@@ -322,6 +334,7 @@ class MediaPlayerVlc(MediaPlayer):
         """
         logger.info("Restarting media")
         self.player.set_time(0)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["transition", "song"])
@@ -335,6 +348,7 @@ class MediaPlayerVlc(MediaPlayer):
             no_callback (bool): If `True`, no callback to signal the song has
                 finished will be executed.
         """
+        assert self.entry is not None
         logger.info("Skipping '%s'", self.entry.title)
         if not no_callback:
             self.callbacks["finished"](self.entry.id)
@@ -358,6 +372,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         logger.info("Rewinding media")
         self.player.set_time(timing)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["song"])
@@ -371,12 +386,15 @@ class MediaPlayerVlc(MediaPlayer):
             self.player.get_time() + self.durations["rewind_fast_forward"] * 1000
         )
 
-        if timing > self.player.get_media().get_duration():
+        media = self.player.get_media()
+        assert media is not None
+        if timing > media.get_duration():
             self.skip()
             return
 
         logger.info("Fast forwarding media")
         self.player.set_time(timing)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     def stop_player(self):
@@ -412,6 +430,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the transition screen has finished, request to play the song itself
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             thread = self.create_thread(target=self.play, args=("song",))
             thread.start()
@@ -420,6 +439,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the song has finished, so clean memory and call the according callback
         if self.is_playing_this("song"):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -452,9 +472,10 @@ class MediaPlayerVlc(MediaPlayer):
         # the current song media has an error, skip the song, log the error and
         # call error callback
         if self.is_playing_this("song"):
-            logger.error(
-                "Unable to play '%s'", mrl_to_path(self.player.get_media().get_mrl())
-            )
+            media = self.player.get_media()
+            assert media is not None
+            logger.error("Unable to play '%s'", mrl_to_path(media.get_mrl()))
+            assert self.entry is not None
             self.callbacks["error"](self.entry.id, "Unable to play current song")
             self.skip()
 
@@ -481,6 +502,7 @@ class MediaPlayerVlc(MediaPlayer):
         """
         logger.debug("Playing callback called")
         media = self.player.get_media()
+        assert media is not None
 
         # the media or the transition is resuming from pause
         # it is pretty hard to detect this case, as we do not have a previous
@@ -490,6 +512,7 @@ class MediaPlayerVlc(MediaPlayer):
         if (
             self.is_playing_this("transition") or self.is_playing_this("song")
         ) and get_metadata(media)["started"]:
+            assert self.entry is not None
             self.callbacks["resumed"](self.entry.id, self.get_timing())
             logger.debug("Resumed play")
 
@@ -497,6 +520,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the transition screen starts to play
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             self.callbacks["started_transition"](self.entry.id)
             update_metadata(media, {"started": True})
             logger.info("Playing transition screen for '%s'", self.entry.title)
@@ -505,6 +529,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the song starts to play
         if self.is_playing_this("song"):
+            assert self.entry is not None
             self.callbacks["started_song"](self.entry.id)
 
             # set instrumental track if necessary
@@ -517,7 +542,7 @@ class MediaPlayerVlc(MediaPlayer):
                 "Now playing '%s' (%s)",
                 self.entry.title,
                 mrl_to_path(
-                    self.player.get_media().get_mrl()
+                    media.get_mrl()
                 ),  # print what the player is currently playing
             )
 
@@ -541,6 +566,7 @@ class MediaPlayerVlc(MediaPlayer):
         logger.debug("Paused callback called")
 
         # call paused callback
+        assert self.entry is not None
         self.callbacks["paused"](self.entry.id, self.get_timing())
 
         logger.debug("Paused")
@@ -624,8 +650,12 @@ def get_metadata(media: vlc.Media) -> dict:
         ValueError: If the media has no valid metadata.
     """
     for key in range(METADATA_KEYS_COUNT):
+        meta = media.get_meta(key)
+        if meta is None:
+            continue
+
         try:
-            value = json.loads(media.get_meta(key))
+            value = json.loads(meta)
             value.pop(METADATA_MARKER_KEY)
             return value
 

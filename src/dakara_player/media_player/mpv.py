@@ -3,8 +3,10 @@
 import logging
 import re
 from abc import ABC
+from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
+from typing import Any
 
 import python_mpv_jsonipc as mpv
 from dakara_base.exceptions import DakaraError
@@ -39,6 +41,7 @@ MPV_ERROR_LEVELS = {
 }
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpv(MediaPlayer, ABC):
     """Abstract class to manipulate mpv.
 
@@ -139,6 +142,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         return MediaPlayerMpv.get_class_from_version(version)(*args, **kwargs)
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvOld(MediaPlayerMpv):
     """Class to manipulate old mpv versions (< 0.33.0).
 
@@ -179,6 +183,9 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         player_data (dict): Extra data of the player.
     """
 
+    player: mpv.MPV = field(init=False)
+    player_data: dict[str, Any] = field(init=False, default_factory=dict)
+
     def init_player(self, config, tempdir):
         """Initialize the objects of mpv.
 
@@ -195,7 +202,6 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.set_player_from_dict(config.get("mpv"))
 
         # player objects
-        self.player_data = {}
         self.player_data["skip"] = False
 
     def load_player(self):
@@ -310,6 +316,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         media_path = Path(media_raw)
 
         if what == "idle":
+            assert self.idle_item is not None
             return media_path == self.idle_item.path
 
         # if no playlist entry is set
@@ -318,7 +325,9 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         return media_path == self.entry.items[what].path
 
-    def set_player_from_dict(self, data: dict | None) -> None:
+    def set_player_from_dict(
+        self, data: dict[str, str | list[str] | int] | None
+    ) -> None:
         """Set player attributes from a dictionary.
 
         Args:
@@ -332,6 +341,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # call the play method if `play` is in data dictionary
         if play_data := data.pop("play", None):
+            assert type(play_data) is str
             self.player.play(play_data)
 
         # set other values
@@ -364,18 +374,26 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = False
         self.player.end = "none"
 
+        data: dict[str, str | list[str] | int]
         if what == "idle":
             # if already idle, do nothing
             if self.is_playing_this("idle"):
                 return
 
-            data = get_idle_data(self.idle_item)
+            assert self.idle_item is not None
+            data = get_idle_data(self.idle_item)  # type: ignore
 
         elif what == "transition":
-            data = get_transition_data(self.entry.items["transition"])
+            assert self.entry is not None
+            item = self.entry.items["transition"]
+            assert type(item) is MediaPlayerItemTransition
+            data = get_transition_data(item)  # type: ignore
 
         elif what == "song":
-            data = get_song_data(self.entry.items["song"])
+            assert self.entry is not None
+            item = self.entry.items["song"]
+            assert type(item) is MediaPlayerItemSong
+            data = get_song_data(item)
 
         else:
             raise ValueError("Unexpected action to play: {}".format(what))
@@ -418,6 +436,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         """
         logger.info("Restarting media")
         self.player.time_pos = 0
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["transition", "song"])
@@ -431,6 +450,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             no_callback (bool): If `True`, no callback to signal the song has
                 finished will be executed.
         """
+        assert self.entry is not None
         logger.info("Skipping '%s'", self.entry.title)
         self.player_data["skip"] = True
         if not no_callback:
@@ -445,6 +465,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         Can only work on songs. It cannot rewind before the beginning of the
         media. In that case, restart the song.
         """
+        assert self.player.time_pos is not None
         timing = self.player.time_pos - self.durations["rewind_fast_forward"]
 
         if timing < 0:
@@ -453,6 +474,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         logger.info("Rewinding media")
         self.player.time_pos = timing
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["song"])
@@ -462,6 +484,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         Can only work on songs. It cannot advance passed the end of the media.
         In that case, skip the song.
         """
+        assert self.player.time_pos is not None
         timing = self.player.time_pos + self.durations["rewind_fast_forward"]
 
         if timing > self.player.duration:
@@ -470,6 +493,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         logger.info("Fast forwarding media")
         self.player.time_pos = timing
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     def stop_player(self):
@@ -518,6 +542,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the transition screen has finished, request to play the song itself
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             self.play("song")
 
@@ -525,6 +550,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the song has finished, so clean memory and call the according callback
         if self.is_playing_this("song"):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -556,6 +582,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         # handle all errors here
         if intlevel == logging.CRITICAL:
             if self.is_playing_this("song"):
+                assert self.entry is not None
                 logger.error("Unable to play '%s'", self.player.path)
                 self.callbacks["error"](
                     self.entry.id,
@@ -583,6 +610,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the transition screen starts to play
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             self.callbacks["started_transition"](self.entry.id)
             logger.info("Playing transition screen for '%s'", self.entry.title)
 
@@ -590,6 +618,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the song starts to play
         if self.is_playing_this("song"):
+            assert self.entry is not None
             self.callbacks["started_song"](self.entry.id)
             logger.info(
                 "Now playing '%s' (%s)",
@@ -629,6 +658,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         logger.debug("Pause callback called")
 
         # call paused callback
+        assert self.entry is not None
         self.callbacks["paused"](self.entry.id, self.get_timing())
 
         logger.debug("Paused")
@@ -647,11 +677,13 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         if self.player_data["skip"]:
             return
 
+        assert self.entry is not None
         self.callbacks["resumed"](self.entry.id, self.get_timing())
 
         logger.debug("Resumed play")
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
     """Class to manipulate newer mpv versions (>= 0.33.0).
 
@@ -747,6 +779,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         media_path = Path(media_raw)
 
         if what == "idle":
+            assert self.idle_item is not None
             return media_path == self.idle_item.path
 
         # if no playlist entry is set
@@ -785,6 +818,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         # the transition screen has finished, request to play the song itself
         if self.was_playing_this("transition", id):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             self.play("song")
 
@@ -792,6 +826,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         # the song has finished, so clean memory and call the according callback
         if self.was_playing_this("song", id):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -802,6 +837,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         raise InvalidStateError("End file on an undeterminated state")
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
     """Class to manipulate newer mpv versions (>= 0.34.0).
 
@@ -896,6 +932,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
 
         if paused:
             # call paused callback
+            assert self.entry is not None
             self.callbacks["paused"](self.entry.id, self.get_timing())
 
             logger.debug("Paused")
@@ -905,6 +942,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         if self.player_data["skip"]:
             return
 
+        assert self.entry is not None
         self.callbacks["resumed"](self.entry.id, self.get_timing())
 
         logger.debug("Resumed play")

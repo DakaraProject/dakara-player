@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from functools import wraps
 from pathlib import Path
 from threading import Timer
+from typing import Callable, ClassVar
 
+from dakara_base.config import Config
 from dakara_base.directory import directories
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import Worker
@@ -30,6 +32,7 @@ REWIND_FAST_FORWARD_DURATION = 10
 logger = logging.getLogger(__name__)
 
 
+@dataclass(kw_only=True)
 class MediaPlayer(Worker, ABC):
     """Abstract class to manipulate a media player.
 
@@ -67,11 +70,25 @@ class MediaPlayer(Worker, ABC):
             loader instance.
     """
 
-    player_name = None
+    player_name: ClassVar[str | None] = None
+
+    config: Config | dict
+    tempdir: Path
+    warn_long_exit: bool = True
+
+    fullscreen: bool = field(init=False)
+    kara_folder_path: Path = field(init=False)
+    entry: "MediaPlayerEntry | None" = field(init=False, default=None)
+    idle_item: "MediaPlayerItemIdle | None" = field(init=False, default=None)
+    callbacks: dict[str, Callable] = field(init=False, default_factory=dict)
+    durations: dict[str, int] = field(init=False)
+    text_paths: dict[str, Path] = field(init=False)
+    text_generator: TextGenerator = field(init=False)
+    background_loader: BackgroundLoader = field(init=False)
 
     @staticmethod
     @abstractmethod
-    def is_available():
+    def is_available() -> bool:
         """Indicate if the implementation is available.
 
         Must be overriden.
@@ -80,7 +97,7 @@ class MediaPlayer(Worker, ABC):
             bool: `True` if the media player is useable.
         """
 
-    def init_worker(self, config, tempdir, warn_long_exit=True):
+    def init_worker(self):
         """Initialize the base objects of the media player.
 
         Actions performed in this method should not have any side effects
@@ -95,17 +112,11 @@ class MediaPlayer(Worker, ABC):
         self.check_is_available()
 
         # karaoke parameters
-        self.fullscreen = config.get("fullscreen", False)
-        self.kara_folder_path = Path(config.get("kara_folder", ""))
-
-        # inner objects
-        self.entry = None
-        self.idle_item = None
-        self.callbacks = {}
-        self.warn_long_exit = warn_long_exit
+        self.fullscreen = self.config.get("fullscreen", False)
+        self.kara_folder_path = Path(self.config.get("kara_folder", ""))
 
         # set durations
-        config_durations = config.get("durations") or {}
+        config_durations = self.config.get("durations") or {}
         self.durations = {
             "transition": config_durations.get(
                 "transition_duration", TRANSITION_DURATION
@@ -117,12 +128,12 @@ class MediaPlayer(Worker, ABC):
 
         # set text paths
         self.text_paths = {
-            "idle": tempdir / IDLE_TEXT_NAME,
-            "transition": tempdir / TRANSITION_TEXT_NAME,
+            "idle": self.tempdir / IDLE_TEXT_NAME,
+            "transition": self.tempdir / TRANSITION_TEXT_NAME,
         }
 
         # set text generator
-        config_texts = config.get("templates") or {}
+        config_texts = self.config.get("templates") or {}
         self.text_generator = TextGenerator(
             package="dakara_player.resources.templates",
             directory=directories.user_data_path / "player" / "templates",
@@ -135,9 +146,9 @@ class MediaPlayer(Worker, ABC):
         )
 
         # set background loader
-        config_backgrounds = config.get("backgrounds") or {}
+        config_backgrounds = self.config.get("backgrounds") or {}
         self.background_loader = BackgroundLoader(
-            destination=tempdir,
+            destination=self.tempdir,
             package="dakara_player.resources.backgrounds",
             directory=directories.user_data_path / "player" / "backgrounds",
             filenames={
@@ -152,7 +163,7 @@ class MediaPlayer(Worker, ABC):
         self.set_default_callbacks()
 
         # call specialized constructor
-        self.init_player(config, tempdir)
+        self.init_player(self.config, self.tempdir)
 
     def init_player(self, config, tempdir):
         """Initialize the objects of the specific media player.
@@ -475,6 +486,7 @@ class MediaPlayer(Worker, ABC):
             )
 
         elif what == "transition":
+            assert self.entry is not None
             text = self.text_generator.get_text(
                 "transition",
                 {

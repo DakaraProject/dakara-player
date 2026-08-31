@@ -128,7 +128,7 @@ def play(args):
         config.set_debug(args.debug)
         set_loglevel(config)
 
-    dakara = DakaraPlayer(config)
+    dakara = DakaraPlayer(config=config)
 
     with handle_config_incomplete():
         dakara.load()

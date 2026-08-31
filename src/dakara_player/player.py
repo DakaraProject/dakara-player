@@ -2,9 +2,11 @@
 
 import logging
 from contextlib import ExitStack
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import Runner, WorkerSafeThread
 
@@ -25,6 +27,7 @@ MEDIA_PLAYER_CLASSES = {
 logger = logging.getLogger(__name__)
 
 
+@dataclass(kw_only=True)
 class DakaraPlayer(Runner):
     """Class associated with the main thread.
 
@@ -32,7 +35,9 @@ class DakaraPlayer(Runner):
     user Ctrl+C to be fired.
     """
 
-    def init_runner(self, config):
+    config: Config | dict
+
+    def init_runner(self):
         """Initialization.
 
         Creates the worker stop event.
@@ -40,9 +45,6 @@ class DakaraPlayer(Runner):
         Args:
             config (dict): Configuration for the program.
         """
-        # store arguments
-        self.config = config
-
         # inform the user
         logger.debug("Started main")
 
@@ -53,9 +55,10 @@ class DakaraPlayer(Runner):
 
     def run(self):
         """Launch the worker and wait for the end."""
-        self.run_safe(DakaraWorker, self.config)
+        self.run_safe(DakaraWorker, config=self.config)
 
 
+@dataclass(kw_only=True)
 class DakaraWorker(WorkerSafeThread):
     """Class associated with the worker thread.
 
@@ -63,7 +66,9 @@ class DakaraWorker(WorkerSafeThread):
     the main thread and waits for the end.
     """
 
-    def init_worker(self, config):
+    config: Config | dict
+
+    def init_worker(self):
         """Initialization.
 
         Load the config and set the logger loglevel.
@@ -71,10 +76,8 @@ class DakaraWorker(WorkerSafeThread):
         Args:
             config (dict): Configuration for the program.
         """
-        self.config = config
-
         # set thread
-        self.thread = self.create_thread(target=self.run)
+        self.set_thread(target=self.run)
 
         # inform the user
         logger.debug("Starting Dakara worker")
@@ -137,8 +140,8 @@ class DakaraWorker(WorkerSafeThread):
                 self.get_media_player_class()(
                     self.stop,
                     self.errors,
-                    self.config["player"],
-                    tempdir,
+                    config=self.config["player"],
+                    tempdir=tempdir,
                 )
             )
             media_player.load()
