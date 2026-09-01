@@ -19,6 +19,11 @@ repos:
         entry: pytest --no-cov tests/unit
         language: system
         pass_filenames: false
+      - id: pytest-check-doctest
+        name: doctests
+        entry: pytest --no-cov --doctest-modules src/
+        language: system
+        pass_filenames: false
       - id: isort-check
         name: check imports order
         entry: isort . --check
