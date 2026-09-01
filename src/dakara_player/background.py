@@ -19,37 +19,33 @@ class BackgroundLoader:
     resource. Each background file found is copied to a destination directory.
     If the loader cannot find a file, an exception is raised.
 
-    By instance, given you have the following directory structure:
+    By instance, let's say you have the following directory structure:
 
-    - `package.default`
+    - `dakara_player.resources.backgrounds` (package)
         - `idle.png`
         - `transition.png`
-        - `other.png`
     - `/directory/custom`
         - `transition.png`
-        - `something.png`
 
     and you use the following configuration:
+
     >>> from pathlib import Path
     >>> loader = BackgroundLoader(
-    ...        destination=Path("/destination"),
-    ...        directory=Path("/directory/custom"),
-    ...        package="package.default",
-    ...        filenames={
-    ...            "idle": "idle.png",
-    ...            "transition": "transition.png",
-    ...            "other": "something.png"
-    ...        }
-    ...    )
+    ...     destination=Path("/destination"),
+    ...     package="dakara_player.resources.backgrounds",
+    ...     directory=Path("/directory/custom"),
+    ...     filenames={
+    ...         "idle": "idle.png",
+    ...         "transition": "transition.png",
+    ...     }
+    ... )  # doctest: +SKIP
 
     you will have the following result:
-    >>> loader.load()
-    >>> loader.backgrounds
-        {
-            "idle": Path("/destination/idle.png"),
-            "transition": Path("/destination/transition.png"),
-            "other": Path("/destination/something.png")
-        }
+
+    >>> loader.load()  # doctest: +SKIP
+    >>> loader.backgrounds  # doctest: +SKIP
+    {'idle': Path('/destination/idle.png'),
+     'transition': Path('/directory/custom/transition.png')}
     """
 
     destination: Path

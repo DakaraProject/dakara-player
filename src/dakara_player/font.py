@@ -124,7 +124,7 @@ class FontLoaderLinux(FontLoader):
 
     >>> with FontLoaderLinux() as loader:
     ...     loader.load()
-    ...     # do stuff while fonts are loaded
+    ...     # do stuff while fonts are loaded  # doctest: +SKIP
     >>> # now fonts are unloaded
     """
 
@@ -256,7 +256,7 @@ class FontLoaderWindows(FontLoader):
 
     >>> with FontLoaderWindows() as loader:
     ...     loader.load()
-    ...     # do stuff while fonts are loaded
+    ...     # do stuff while fonts are loaded  # doctest: +SKIP
     >>> # fonts are unloaded
     """
 

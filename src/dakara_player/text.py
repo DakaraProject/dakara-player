@@ -40,19 +40,30 @@ class TextGenerator:
     uses Jinja under the hood, and can use templates from a custom directory,
     or from a fallback package.
 
-    Example of use:
+    By instance, let's say you have the following directory structure:
+
+    - `dakara_player.resources.templates` (package)
+        - `idle.ass`
+        - `transition.ass`
+    - `/directory/custom`
+        - `transition.ass`
+
+    and you use the following configuration:
 
     >>> from pathlib import Path
     >>> generator = TextGenerator(
-    ...     package="package",
-    ...     directory=Path("directory"),
+    ...     package="dakara_player.resources.templates",
+    ...     directory=Path("/directory/custom"),
     ...     filenames={
     ...         "idle": "idle.ass",
     ...         "transition": "transition.ass",
     ...     },
-    ... )
-    >>> generator.load()
-    >>> idle_screen_content = generator.get_text(
+    ... )  # doctest: +SKIP
+
+    you will have the following result:
+
+    >>> generator.load()  # doctest: +SKIP
+    >>> generator.get_text(
     ...     "idle",
     ...     {
     ...         "notes": [
@@ -60,7 +71,8 @@ class TextGenerator:
     ...             "line2",
     ...         ],
     ...     },
-    ... )
+    ... )  # doctest: +SKIP
+    '<content of ASS file>'
     """
 
     package: str
@@ -73,6 +85,7 @@ class TextGenerator:
     """Dictionary of text templates filenames. The key is the template name,
     the value the template file name.
     """
+
     environment: Environment | None = field(init=False, default=None)
     """Environment for Jinja2."""
 

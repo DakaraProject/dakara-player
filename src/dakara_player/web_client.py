@@ -23,10 +23,10 @@ class HTTPClientDakara(HTTPClient):
     ...         "login": "player",
     ...         "password": "pass"
     ...     },
-    ...     enpoint_prefix="api/",
+    ...     endpoint_prefix="api/",
     ...     mute_raise=True,
     ... )
-    >>> http_client.authenticate()
+    >>> http_client.authenticate()  # doctest: +SKIP
     """
 
     @authenticated
@@ -234,7 +234,7 @@ class HTTPClientDakara(HTTPClient):
 class WebSocketClientDakara(WebSocketClient):
     """WebSocket client connected to the Dakara server.
 
-    Example of use:
+    Example of use; first we create a HTTP client:
 
     >>> config = {
     ...     "address": "www.example.com",
@@ -244,11 +244,17 @@ class WebSocketClientDakara(WebSocketClient):
     ... }
     >>> http_client = HTTPClientDakara(
     ...     config,
-    ...     enpoint_prefix="api/",
+    ...     endpoint_prefix="api/",
     ... )
-    >>> http_client.authenticate()
-    >>> header = http_client.get_token_header()
-    >>> from thread import Event
+
+    We use it to authenticate and get a token:
+
+    >>> http_client.authenticate()  # doctest: +SKIP
+    >>> header = http_client.get_token_header()  # doctest: +SKIP
+
+    We use this token to create a WebSocket client:
+
+    >>> from threading import Event
     >>> from queue import Queue
     >>> stop = Event()
     >>> errors = Queue()
@@ -256,10 +262,10 @@ class WebSocketClientDakara(WebSocketClient):
     ...     stop,
     ...     errors,
     ...     config,
-    ...     enpoint="ws/playlist",
+    ...     endpoint="ws/playlist",
     ...     header=header
-    ... )
-    >>> ws_client.run()
+    ... )  # doctest: +SKIP
+    >>> ws_client.run()  # doctest: +SKIP
     """
 
     def set_default_callbacks(self) -> None:
