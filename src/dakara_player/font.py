@@ -31,7 +31,7 @@ def get_font_loader_class() -> "Type[FontLoader]":
     """Get the font loader associated to the current platform.
 
     Returns:
-        FontLoader: Specialized version of the font loader class.
+        Specialized version of the font loader class.
     """
     system = platform.system()
 
@@ -51,18 +51,13 @@ class FontLoader(ABC):
     """Abstract font loader.
 
     Must be specialized for a given OS.
-
-    Args:
-        package (str): Package checked for font files.
-
-    Attributes:
-        package (str): Package checked for font files.
     """
 
     GREETINGS: ClassVar[str] = "Abstract font loader selected"
     """Message displayed when creating the class."""
 
     package: str
+    """Package checked for font files."""
 
     def __post_init__(self) -> None:
         # show type of font loader
@@ -86,7 +81,7 @@ class FontLoader(ABC):
         """Give name of package fonts.
 
         Returns:
-            list of str: List of font names.
+            List of font names.
         """
         logger.debug("Scanning fonts directory")
         resource_files_list = [
@@ -105,7 +100,7 @@ class FontLoader(ABC):
         """Give font paths in font package.
 
         Yields:
-            pathlib.Path: Absolute path to the font, from the package.
+            Absolute path to the font, from the package.
         """
         for font_file_name in self.get_font_name_list():
             with as_file(
@@ -131,15 +126,6 @@ class FontLoaderLinux(FontLoader):
     ...     loader.load()
     ...     # do stuff while fonts are loaded
     >>> # now fonts are unloaded
-
-    Args:
-        package (str): Package checked for font files.
-
-    Attributes:
-        package (str): Package checked for font files.
-        font_loaded (dict of pathlib.Path): List of loaded fonts. The key is
-            the font file name and the value is the path of the installed font
-            in user directory.
     """
 
     GREETINGS: ClassVar[str] = "Font loader for Linux selected"
@@ -152,12 +138,15 @@ class FontLoaderLinux(FontLoader):
     """User directory for fonts."""
 
     fonts_loaded: dict[str, Path] = field(init=False, default_factory=dict)
+    """List of loaded fonts. The key is the font file name and the value is the
+    path of the installed font in user directory.
+    """
 
     def get_system_font_name_list(self) -> list[str]:
         """Retrieve the list of system fonts.
 
         Returns:
-            list of pathlib.Path: List of font paths.
+            List of font paths.
         """
         return [path.name for path in self.FONT_DIR_SYSTEM.rglob("*")]
 
@@ -165,7 +154,7 @@ class FontLoaderLinux(FontLoader):
         """Retrieve the list of user fonts.
 
         Returns:
-            list of pathlib.Path: List of font paths.
+            List of font paths.
         """
         return [path.name for path in self.FONT_DIR_USER.expanduser().rglob("*")]
 
@@ -191,11 +180,9 @@ class FontLoaderLinux(FontLoader):
         """Load the provided font.
 
         Args:
-            font_file_path (pathlib.Path): Absolute path of the font to load.
-            system_font_name_list (list of pathlib.Path): List of system fonts
-                name.
-            user_font_name_list (list of pathlib.Path): List of user fonts
-                name.
+            font_file_path: Absolute path of the font to load.
+            system_font_name_list: List of system fonts name.
+            user_font_name_list: List of user fonts name.
         """
         # get font file name
         font_file_name = font_file_path.name
@@ -242,7 +229,7 @@ class FontLoaderLinux(FontLoader):
         """Remove the provided font.
 
         Args:
-            font_file_name (str): Name of the font to unload.
+            font_file_name: Name of the font to unload.
         """
         try:
             font_file_path = self.fonts_loaded.pop(font_file_name)
@@ -271,21 +258,15 @@ class FontLoaderWindows(FontLoader):
     ...     loader.load()
     ...     # do stuff while fonts are loaded
     >>> # fonts are unloaded
-
-    Args:
-        package (str): Package checked for font files.
-
-    Attributes:
-        package (str): Package checked for font files.
-        font_loaded (dict of pathlib.Path): List of loaded fonts. The key is
-            the font file name and the value is the path of font used at
-            installation.
     """
 
     GREETINGS: ClassVar[str] = "Font loader for Windows selected"
     """Message displayed when creating the class."""
 
     fonts_loaded: dict[str, Path] = field(init=False, default_factory=dict)
+    """List of loaded fonts. The key is the font file name and the value is the
+    path of font used at installation.
+    """
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -305,7 +286,7 @@ class FontLoaderWindows(FontLoader):
         """Load the provided font.
 
         Args:
-            font_file_path (pathlib.Path): Absolute path of the font to load.
+            font_file_path: Absolute path of the font to load.
         """
         assert hasattr(ctypes, "windll")
         success = ctypes.windll.gdi32.AddFontResourceW(font_file_path)
@@ -325,7 +306,7 @@ class FontLoaderWindows(FontLoader):
         """Remove the provided font.
 
         Args:
-            font_file_name (str): Name of the font to unload.
+            font_file_name: Name of the font to unload.
         """
         font_file_path = self.fonts_loaded.pop(font_file_name)
         assert hasattr(ctypes, "windll")

@@ -1,4 +1,4 @@
-"""Module to check the availability of Mpv."""
+"""Module to check the availability of mpv."""
 
 from functools import cache
 
@@ -11,7 +11,7 @@ def is_mpv_available() -> bool:
     """Check if Mpv can be imported and used.
 
     Returns:
-        bool: True if Mpv can be imported and used.
+        True if Mpv can be imported and used.
     """
     # try to import
     try:

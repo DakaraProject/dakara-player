@@ -16,21 +16,19 @@ class DakaraManager:
 
     This object is a high-level manager for the Dakara player. It controls the
     different elements of the project with simple commands.
-
-    Args:
-        font_loader (font.FontLoader): Object for font
-            installation/deinstallation.
-        media_player (media_player.MediaPlayer): Interface to the media player.
-        client_http (web_client.HTTPClientDakara): Client for the Dakara server
-            for the HTTP protocol.
-        client_websocket (web_client.WebSocketClientDakara): Client for the
-            Dakara server for the Websocket protocol.
     """
 
     font_loader: FontLoader
+    """Object for font installation/deinstallation."""
+
     media_player: MediaPlayer
+    """Interface to the media player."""
+
     client_http: HTTPClientDakara
+    """Client for the Dakara server for the HTTP protocol."""
+
     client_websocket: WebSocketClientDakara
+    """Client for the Dakara server for the Websocket protocol."""
 
     def __post_init__(self):
         # set player callbacks
@@ -55,8 +53,8 @@ class DakaraManager:
         """Callback when a media player error occurs.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
-            message (str): Text describing the error.
+            playlist_entry_id: Playlist entry ID.
+            message: Text describing the error.
         """
         self.client_http.post_player_error(playlist_entry_id, message)
 
@@ -64,7 +62,7 @@ class DakaraManager:
         """Callback when a playlist entry finishes.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
+            playlist_entry_id: Playlist entry ID.
         """
         self.client_http.put_status_finished(playlist_entry_id)
 
@@ -72,7 +70,7 @@ class DakaraManager:
         """Callback when the transition of a playlist entry starts.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
+            playlist_entry_id: Playlist entry ID.
         """
         self.client_http.put_status_started_transition(playlist_entry_id)
 
@@ -80,7 +78,7 @@ class DakaraManager:
         """Callback when the song of a playlist entry starts.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
+            playlist_entry_id: Playlist entry ID.
         """
         self.client_http.put_status_started_song(playlist_entry_id)
 
@@ -88,7 +86,7 @@ class DakaraManager:
         """Callback when a playlist entry could not play.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
+            playlist_entry_id: Playlist entry ID.
         """
         self.client_http.put_status_could_not_play(playlist_entry_id)
 
@@ -96,8 +94,8 @@ class DakaraManager:
         """Callback when the player is paused.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
-            timing (int): Position of the player in seconds.
+            playlist_entry_id: Playlist entry ID.
+            timing: Position of the player in seconds.
         """
         self.client_http.put_status_paused(playlist_entry_id, timing)
 
@@ -105,8 +103,8 @@ class DakaraManager:
         """Callback when the player resumed playing.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
-            timing (int): Position of the player in seconds.
+            playlist_entry_id: Playlist entry ID.
+            timing: Position of the player in seconds.
         """
         self.client_http.put_status_resumed(playlist_entry_id, timing)
 
@@ -114,8 +112,8 @@ class DakaraManager:
         """Callback when the player updated its timing.
 
         Args:
-            playlist_entry_id (int): Playlist entry ID.
-            timing (int): Position of the player in seconds.
+            playlist_entry_id: Playlist entry ID.
+            timing: Position of the player in seconds.
         """
         self.client_http.put_status_update_timing(playlist_entry_id, timing)
 
@@ -123,7 +121,7 @@ class DakaraManager:
         """Play the requested playlist entry.
 
         Args:
-            playlist_entry (dict): Dictionary of the playlist entry.
+            playlist_entry: Dictionary of the playlist entry.
         """
         self.media_player.set_playlist_entry(playlist_entry)
 
@@ -138,7 +136,7 @@ class DakaraManager:
         """Execute a player command.
 
         Args:
-            command (str): Name of the command to execute.
+            command: Name of the command to execute.
 
         Raises:
             AssertError: If the command is not known.

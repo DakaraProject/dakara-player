@@ -61,27 +61,23 @@ class TextGenerator:
     ...         ],
     ...     },
     ... )
-
-    Args:
-        package (str): Package checked for text templates by default.
-        directory (pathlib.Path): Custom directory checked for text templates.
-        filenames (dict): Dictionary of text templates filenames. The key is the
-            template name, the value the template file name.
-
-    Attributes:
-        package (str): Package checked for text templates by default.
-        directory (pathlib.Path): Custom directory checked for text templates.
-        filenames (dict): Dictionary of text templates filenames. The key is the
-            template name, the value the template file name.
-        environment (jinja2.Environment): Environment for Jinja2.
-        icon_map (dict): Map of icons. Keys are icon name, values are icon character.
     """
 
     package: str
+    """Package checked for text templates by default."""
+
     directory: Path = field(default_factory=Path)
+    """Custom directory checked for text templates."""
+
     filenames: dict = field(default_factory=dict)
+    """Dictionary of text templates filenames. The key is the template name,
+    the value the template file name.
+    """
     environment: Environment | None = field(init=False, default=None)
-    icon_map: dict = field(init=False, default_factory=dict)
+    """Environment for Jinja2."""
+
+    icon_map: dict[str, str] = field(init=False, default_factory=dict)
+    """Map of icons. Keys are icon name, values are icon character."""
 
     def load(self) -> None:
         """Load the different parts of the class.
@@ -140,8 +136,8 @@ class TextGenerator:
         """Check if a template is accessible either custom or default.
 
         Args:
-            template_name (str): Name of the text template.
-            file_name (str): Name of the text template file.
+            template_name: Name of the text template.
+            file_name: Name of the text template file.
 
         Raises:
             TemplateNotFoundError: If the template can neither be found on
@@ -169,10 +165,10 @@ class TextGenerator:
         """Convert the name of an icon to its code.
 
         Args:
-            name (str): Name of the icon.
+            name: Name of the icon.
 
         Returns:
-            str: Corresponding character.
+            Corresponding character.
         """
         if name is None:
             return ""
@@ -184,10 +180,10 @@ class TextGenerator:
         """Convert the short name of a link type to its long name.
 
         Args:
-            link_type (str): Short name of the link type.
+            link_type: Short name of the link type.
 
         Returns:
-            str: Long name of the link type.
+            Long name of the link type.
         """
         return LINK_TYPE_NAMES[link_type]
 
@@ -195,11 +191,11 @@ class TextGenerator:
         """Generate the text for the desired template.
 
         Args:
-            template_name (str): Name of the text template.
-            data (dict): Values to pass to the template.
+            template_name: Name of the text template.
+            data: Values to pass to the template.
 
         Returns:
-            str: Generated text from the template with provided values.
+            Generated text from the template with provided values.
         """
         assert self.environment is not None
         return self.environment.get_template(self.filenames[template_name]).render(
@@ -211,12 +207,12 @@ def separate_package_last_directory(package: str) -> tuple[str, str]:
     """Separate last directory from package.
 
     Args:
-        package (str): Package.
+        package: Package.
 
     Returns:
-        tuple:
-            str: Package without last directory.
-            str: Last directory.
+        A tuple containing:
+        - Package without last directory.
+        - Last directory.
     """
     *package_list, package_directory = package.split(".")
     return ".".join(package_list), package_directory

@@ -19,15 +19,27 @@ from dakara_player.text import TextGenerator
 from dakara_player.version import __version__
 
 TRANSITION_BG_NAME = "transition.png"
+"""Name of the transition screen background file."""
+
 TRANSITION_TEXT_NAME = "transition.ass"
+"""Name of the transition screen subtitle file."""
+
 TRANSITION_DURATION = 5
+"""Duration of the transition screen."""
 
 IDLE_BG_NAME = "idle.png"
+"""Name of the idle screen background file."""
+
 IDLE_TEXT_NAME = "idle.ass"
+"""Name of the idle screen subtitle file."""
 
 PLAYER_CLOSING_DURATION = 3
+"""Duration in seconds after which the player is considered to be too slow to
+close.
+"""
 
 REWIND_FAST_FORWARD_DURATION = 10
+"""Default duration for rewind and fast-forward."""
 
 
 logger = logging.getLogger(__name__)
@@ -39,53 +51,48 @@ class MediaPlayer(Worker, ABC):
 
     The class can be used as a context manager that closes the media player
     automatically on exit.
-
-    Args:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        config (dict): Dictionary of configuration.
-        tempdir (pathlib.Path): Path of the temporary directory.
-
-    Attributes:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        player_name (str): Name of the media player.
-        fullscreen (bool): If `True`, the media player will be fullscreen.
-        kara_folder_path (pathlib.Path): Path to the karaoke folder.
-        entry (MediaPlayerEntry): Entry object.
-        idle_item (MediaPlayerItemIdle): Idle item object.
-        callbacks (dict): High level callbacks associated with the media
-            player.
-        warn_long_exit (bool): If `True`, display a warning message if the media
-            player takes too long to stop.
-        durations (dict of int): Duration of the different screens in seconds.
-        text_paths (dict of pathlib.Path): Path of the different text screens.
-        text_generator (dakara_player.text.TextGenerator): Text
-            generator instance.
-        background_loader
-        (dakara_player.background.BackgroundLoader): Background
-            loader instance.
     """
 
     player_name: ClassVar[str | None] = None
+    """Name of the media player."""
 
     config: Config | dict
+    """Player configuration."""
+
     tempdir: Path
+    """Temporary directory where to store generated files."""
+
     warn_long_exit: bool = True
+    """If `True`, display a warning message if the media player takes too long
+    to close.
+    """
 
     fullscreen: bool = field(init=False)
+    """If `True`, the media player will be fullscreen."""
+
     kara_folder_path: Path = field(init=False)
+    """Path to the karaoke folder."""
+
     entry: "MediaPlayerEntry | None" = field(init=False, default=None)
+    """Entry object."""
+
     idle_item: "MediaPlayerItemIdle | None" = field(init=False, default=None)
+    """Idle item object."""
+
     callbacks: dict[str, Callable] = field(init=False, default_factory=dict)
+    """High level callbacks associated with the media player."""
+
     durations: dict[str, int] = field(init=False)
+    """Duration of the different screens in seconds."""
+
     text_paths: dict[str, Path] = field(init=False)
+    """Path of the different text screens."""
+
     text_generator: TextGenerator = field(init=False)
+    """Text generator instance."""
+
     background_loader: BackgroundLoader = field(init=False)
+    """Background loader instance."""
 
     @staticmethod
     @abstractmethod
@@ -95,8 +102,9 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Returns:
-            bool: `True` if the media player is useable.
+            `True` if the media player is useable.
         """
+        raise NotImplementedError
 
     def init_worker(self) -> None:
         """Initialize the base objects of the media player.
@@ -105,10 +113,10 @@ class MediaPlayer(Worker, ABC):
         (query file system, etc.).
 
         Args:
-            config (dict): Dictionary of configuration.
-            tempdir (pathlib.Path): Path of the temporary directory.
-            warn_long_exit (bool): If `True`, the class will display a warning
-                message if the media player takes too long to stop.
+            config: Dictionary of configuration.
+            tempdir: Path of the temporary directory.
+            warn_long_exit: If `True`, the class will display a warning message
+                if the media player takes too long to stop.
         """
         self.check_is_available()
 
@@ -175,8 +183,8 @@ class MediaPlayer(Worker, ABC):
         Can be overriden.
 
         Args:
-            config (dict): Dictionary of configuration.
-            tempdir (pathlib.Path): Path of the temporary directory.
+            config: Dictionary of configuration.
+            tempdir: Path of the temporary directory.
         """
 
     def load(self) -> None:
@@ -211,8 +219,8 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Returns:
-            int: Current song timing in seconds if a song is playing, or 0 when
-                idle or during transition screen.
+            Current song timing in seconds if a song is playing, or 0 when idle
+            or during transition screen.
         """
         raise NotImplementedError
 
@@ -224,7 +232,7 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Returns:
-            packaging.version.Version: Parsed version of the media player.
+            Parsed version of the media player.
         """
         raise NotImplementedError
 
@@ -233,8 +241,8 @@ class MediaPlayer(Worker, ABC):
         """Get media player formatted version.
 
         Returns:
-            str: Formatted version of the media player. If the version
-            cannot be obtained, display `unknown version`.
+            Formatted version of the media player. If the version cannot be
+            obtained, display `unknown version`.
         """
         try:
             return str(cls.get_version())
@@ -249,7 +257,7 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Returns:
-            bool: `True` if the media player is playing something.
+            `True` if the media player is playing something.
         """
         raise NotImplementedError
 
@@ -260,7 +268,7 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Returns:
-            bool: `True` if the media player is paused.
+            `True` if the media player is paused.
         """
         raise NotImplementedError
 
@@ -271,12 +279,11 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Args:
-            what (str): Tell if the media player current track is of the
-                requested type, but not if it is actually playing it (it can be
-                in pause).
+            what: Tell if the media player current track is of the requested
+                type, but not if it is actually playing it (it can be in pause).
 
         Returns:
-            bool: `True` if the media player is playing the requested type.
+            `True` if the media player is playing the requested type.
         """
         raise NotImplementedError
 
@@ -287,7 +294,7 @@ class MediaPlayer(Worker, ABC):
         Must be overriden.
 
         Args:
-            what (str): What media to play.
+            What media to play.
         """
         raise NotImplementedError
 
@@ -331,8 +338,8 @@ class MediaPlayer(Worker, ABC):
         continue playing, but media has to be considered already finished.
 
         Args:
-            no_callback (bool): If `True`, no callback to signal the song has
-                finished will be executed.
+            no_callback: If `True`, no callback to signal the song has finished
+                will be executed.
 
         Must be overriden.
         """
@@ -376,9 +383,9 @@ class MediaPlayer(Worker, ABC):
         played.
 
         Args:
-            playlist_entry (dict): Playlist entry object.
-            autoplay (bool): If `True`, start to play transition screen as soon
-                as possible.
+            playlist_entry: Playlist entry object.
+            autoplay: If `True`, start to play transition screen as soon as
+                possible.
         """
         entry = MediaPlayerEntry(self.kara_folder_path, playlist_entry)
         entry.load(self.background_loader.backgrounds, self.durations, self.text_paths)
@@ -403,7 +410,7 @@ class MediaPlayer(Worker, ABC):
         """Prepare player for new playlist entry.
 
         Args:
-            playlist_entry (dict): Playlist entry object.
+            playlist_entry: Playlist entry object.
         """
 
     def clear_playlist_entry(self) -> None:
@@ -415,8 +422,8 @@ class MediaPlayer(Worker, ABC):
         """Set callback to the media player.
 
         Args:
-            name (str): Name of the callback.
-            callback (function): Callback.
+            name: Name of the callback.
+            callback: Callback.
         """
         self.callbacks[name] = callback
 
@@ -476,14 +483,14 @@ class MediaPlayer(Worker, ABC):
         """Generate text screens for the requested action.
 
         Args:
-            what (str): What text screen to generate.
-            kwargs (dict): Extra arguments passed to the different text
-                screens. For transition screen, accepts the `fade_in` boolean,
-                which is `True` by default. If `False`, the transition screen will
-                have no fade in effect.
+            what: What text screen to generate.
+            kwargs: Extra arguments passed to the different text screens. For
+                transition screen, accepts the `fade_in` boolean, which is
+                `True` by default. If `False`, the transition screen will have
+                no fade in effect.
 
         Returns:
-            pathlib.Path: Path of the text screen.
+            Path of the text screen.
 
         Raises:
             ValueError: If the type of screen to generate is unknown.
@@ -522,9 +529,9 @@ def on_playing_this(what_list: list[str], default_return: Any = None) -> Callabl
     something specifically.
 
     Args:
-        what_list (list): List of possible states.
-        default_return (any): Value to return if the state is different.
-            Default to `None`.
+        what_list: List of possible states.
+        default_return: Value to return if the state is different.  Default to
+            `None`.
     """
 
     def decorator(function):
@@ -604,9 +611,9 @@ class MediaPlayerEntry:
         """Populate items, which may cause side-effects.
 
         Args:
-            backgrounds (dict): Background file absolute paths.
-            durations (dict): Durations.
-            text_paths (dict): Text screen file absolute paths.
+            backgrounds: Background file absolute paths.
+            durations: Durations.
+            text_paths: Text screen file absolute paths.
         """
         self.items = {
             "transition": self.get_transition(backgrounds, durations, text_paths),
@@ -636,12 +643,12 @@ class MediaPlayerEntry:
         """Create a transition item.
 
         Args:
-            backgrounds (dict): Background file absolute paths.
-            durations (dict): Durations.
-            text_paths (dict): Text screen file absolute paths.
+            backgrounds: Background file absolute paths.
+            durations: Durations.
+            text_paths: Text screen file absolute paths.
 
         Returns:
-            MediaPlayerItemTransition: Transition item.
+            Transition item.
         """
         transition = MediaPlayerItemTransition(
             path=backgrounds["transition"],
@@ -661,7 +668,7 @@ class MediaPlayerEntry:
         Take care of instrumental version.
 
         Returns:
-            MediaPlayerItemSong: Song item.
+            Song item.
         """
         song = MediaPlayerItemSong(
             path=self.kara_folder_path / self.playlist_entry["song"]["file_path"]
@@ -679,7 +686,7 @@ class MediaPlayerEntry:
         the instrumental file, then for the instrumental track.
 
         Args:
-            song (MediaPlayerItemSong): Song tiem to modify.
+            song: Song tiem to modify.
         """
         if self.playlist_entry["use_instrumental"]:
             logger.info("Requesting instrumental version for '%s'", self.title)
@@ -701,11 +708,11 @@ class MediaPlayerEntry:
         """Retreive the instrumental file of a song.
 
         Args:
-            song (MediaPlayerItemSong): Song item.
+            song: Song item.
 
-        Returs:
-            pathlib.Path: Absolute path to the audio file, provided that the
-            song has an insrumental file and that this file exists.
+        Returns:
+            Absolute path to the audio file, provided that the song has an
+            insrumental file and that this file exists.
         """
         # attempt to add instrumental file
         if audio_file := self.playlist_entry["song"]["instrumental_file"]:
@@ -730,9 +737,9 @@ class MediaPlayerEntry:
     def get_instrumental_track_id(self) -> int | None:
         """Retreive the instrumental track of a song.
 
-        Returs:
-            int: Audio track number of the instrumental track, provided that
-            the song has one.
+        Returns:
+            Audio track number of the instrumental track, provided that the
+            song has one.
         """
         # attempt to add instrumental track
         if audio_id := self.playlist_entry["song"]["instrumental_track"]:
@@ -758,11 +765,11 @@ def get_idle(
     """Create an idle item.
 
     Args:
-        backgrounds (dict): Background file absolute paths.
-        text_paths (dict): Text screen file absolute paths.
+        backgrounds: Background file absolute paths.
+        text_paths: Text screen file absolute paths.
 
     Returns:
-        MediaPlayerItemIdle: Idle item.
+        Idle item.
     """
     return MediaPlayerItemIdle(
         path=backgrounds["idle"],

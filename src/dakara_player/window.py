@@ -5,7 +5,7 @@ import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from threading import Event, Thread
-from typing import Type
+from typing import ClassVar, Type
 
 if sys.version_info >= (3, 11, 0):
     from typing import Self
@@ -27,20 +27,19 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class BaseWindowManager(ABC):
-    """Abstract class for window manager.
+    """Abstract class for window manager."""
 
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
-    """
-
-    GREETINGS = "Abstract window manager selected"
+    GREETINGS: ClassVar[str] = "Abstract window manager selected"
     """Message displayed when creating the class."""
 
     title: str = "No title"
+    """Title of the window."""
+
     fullscreen: bool = False
+    """If `True`, the window is fullscreen."""
+
     disabled: bool = False
+    """If `True`, no window are displayed."""
 
     @staticmethod
     @abstractmethod
@@ -48,7 +47,7 @@ class BaseWindowManager(ABC):
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
 
 
         Raises:
@@ -86,7 +85,7 @@ class BaseWindowManager(ABC):
         """Get window ID.
 
         Retuns:
-            int: ID of the window. `None` if there are no windows.
+            ID of the window. `None` if there are no windows.
         """
         raise NotImplementedError
 
@@ -96,14 +95,9 @@ class DummyWindowManager(BaseWindowManager):
     """Dummy window manager.
 
     It never creates a window and is always available.
-
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
     """
 
-    GREETINGS = "Dummy window manager selected"
+    GREETINGS: ClassVar[str] = "Dummy window manager selected"
     """Message displayed when creating the class."""
 
     @staticmethod
@@ -111,7 +105,7 @@ class DummyWindowManager(BaseWindowManager):
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
         """
         return True
 
@@ -125,7 +119,7 @@ class DummyWindowManager(BaseWindowManager):
         """Get window ID.
 
         Retuns:
-            None: The ID is always `None`.
+            The ID is always `None`.
         """
         return None
 
@@ -147,30 +141,32 @@ class TkWindowManager(BaseWindowManager):
 
     See:
         https://stackoverflow.com/q/66529633/4584444
-
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
     """
 
-    GREETINGS = "Tk window selected"
+    GREETINGS: ClassVar[str] = "Tk window selected"
     """Message displayed when creating the class."""
 
     ACTUALIZE_INTERVAL = 1000
     """Interval between two checks if the window has to close."""
 
     window_thread: Thread = field(init=False)
+    """Thread for the window."""
+
     stop: Event = field(init=False, default_factory=Event)
+    """If set, destroy the window."""
+
     ready: Event = field(init=False, default_factory=Event)
+    """Set when the window is ready to be used."""
+
     id: int | None = None
+    """ID of the window."""
 
     @staticmethod
     def is_available() -> bool:
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
         """
         return tkinter is not None
 
@@ -231,7 +227,7 @@ class TkWindowManager(BaseWindowManager):
         """Get window ID.
 
         Retuns:
-            int: ID of the window.
+            ID of the window.
         """
         self.ready.wait()
         logger.debug("Getting Tk window ID")
@@ -242,7 +238,7 @@ def get_window_manager_class() -> Type[BaseWindowManager]:
     """Give an available window manager class.
 
     Returns:
-        BaseWindowManager: Tries to return `TkWindowManager`, fallbacks to
+        Tries to return `TkWindowManager`, fallbacks to
         `DummyWindowManager`.
     """
     if TkWindowManager.is_available():
@@ -252,8 +248,7 @@ def get_window_manager_class() -> Type[BaseWindowManager]:
 
 
 WindowManager: Type[BaseWindowManager] = get_window_manager_class()
-"""BaseWindowManager: Available window manager class.
-"""
+"""Available window manager class."""
 
 
 class WindowManagerNotAvailableError(Exception):

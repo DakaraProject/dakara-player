@@ -50,29 +50,26 @@ class BackgroundLoader:
             "transition": Path("/destination/transition.png"),
             "other": Path("/destination/something.png")
         }
-
-    Args:
-        destination (pathlib.Path): Where to copy found background files.
-        package (str): Package checked for backgrounds by default.
-        directory (pathlib.Path): Custom directory checked for backgrounds.
-        filenames (dict): Dictionary of background filenames. The key is the
-            background name, the value the background file name.
-
-    Attributes:
-        backgrounds (dict): Dictionary of background file paths. The key is
-            the background name, the value the background file path.
-        destination (pathlib.Path): Where to copy found background files.
-        package (str): Package checked for backgrounds by default.
-        directory (pathlib.Path): Custom directory checked for backgrounds.
-        filenames (dict): Dictionary of background filenames. The key is the
-            background name, the value the background file name.
     """
 
     destination: Path
+    """Where to copy found background files."""
+
     package: str
+    """Package checked for backgrounds by default."""
+
     directory: Path | None = None
+    """Custom directory checked for backgrounds."""
+
     filenames: dict[str, str] = field(default_factory=dict)
+    """Dictionary of background filenames. The key is the background name, the
+    value the background file name.
+    """
+
     backgrounds: dict[str, Path] = field(init=False, default_factory=dict)
+    """Dictionary of background file paths. The key is the background name, the
+    value the background file path.
+    """
 
     def load(self) -> None:
         """Load the backgrounds."""
@@ -84,11 +81,11 @@ class BackgroundLoader:
         """Get the accurate path of one background
 
         Args:
-            background_name (str): Name of the background.
-            file_name (str): Name of the background file.
+            background_name: Name of the background.
+            file_name: Name of the background file.
 
         Returns:
-            pathlib.Path: Absolute path to the background file.
+            Absolute path to the background file.
         """
         # trying to load from custom directory
         if self.directory is not None:
@@ -111,11 +108,11 @@ class BackgroundLoader:
         """Copy a custom background.
 
         Args:
-            background_name (str): Name of the background.
-            file_name (str): Name of the background file.
+            background_name: Name of the background.
+            file_name: Name of the background file.
 
         Returns:
-            pathlib.Path: Absolute path to the background file.
+            Absolute path to the background file.
 
         Raises:
             FileNotFoundError: If the custom file does not exist (by
@@ -133,11 +130,11 @@ class BackgroundLoader:
         """Copy a default background.
 
         Args:
-            background_name (str): Name of the background.
-            file_name (str): Name of the background file.
+            background_name: Name of the background.
+            file_name: Name of the background file.
 
         Returns:
-            pathlib.Path: Absolute path to the background file.
+            Absolute path to the background file.
 
         Raises:
             FileNotFoundError: If the custom file does not exist (by
@@ -154,4 +151,4 @@ class BackgroundLoader:
 
 
 class BackgroundNotFoundError(DakaraError, FileNotFoundError):
-    """Error raised when a background cannot be found"""
+    """Error raised when a background cannot be found."""

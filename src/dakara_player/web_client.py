@@ -27,12 +27,6 @@ class HTTPClientDakara(HTTPClient):
     ...     mute_raise=True,
     ... )
     >>> http_client.authenticate()
-
-    Args:
-        config (dict): Config of the client.
-        endpoint_prefix (str): Prefix of the endpoint, added to the URL.
-        mute_raise (bool): If true, no exception will be raised when sending
-            requests to the server (but authentication), only logged.
     """
 
     @authenticated
@@ -40,9 +34,8 @@ class HTTPClientDakara(HTTPClient):
         """Report an error to the server.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
-            message (str): Error message.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
+            message: Error message.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -68,8 +61,7 @@ class HTTPClientDakara(HTTPClient):
         """Report that a playlist entry has finished.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -91,8 +83,7 @@ class HTTPClientDakara(HTTPClient):
         """Report that the transition of a playlist entry has started.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -120,8 +111,7 @@ class HTTPClientDakara(HTTPClient):
         """Report that the song of a playlist entry has started.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -146,8 +136,7 @@ class HTTPClientDakara(HTTPClient):
         """Report that a playlist entry could not play.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -170,9 +159,8 @@ class HTTPClientDakara(HTTPClient):
         """Report that the player is paused.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
-            timing (int): Progress of the player in seconds.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
+            timing: Progress of the player in seconds.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -196,9 +184,8 @@ class HTTPClientDakara(HTTPClient):
         """Report that the player resumed playing.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
-            timing (int): Progress of the player in seconds.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
+            timing: Progress of the player in seconds.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -222,9 +209,8 @@ class HTTPClientDakara(HTTPClient):
         """Report that the player updated its timing.
 
         Args:
-            playlist_entry_id (int): ID of the playlist entry. Must not be
-                `None`.
-            timing (int): Progress of the player in seconds.
+            playlist_entry_id: ID of the playlist entry. Must not be `None`.
+            timing: Progress of the player in seconds.
 
         Raises:
             AssertError: If `playlist_entry_id` is `None`.
@@ -244,6 +230,7 @@ class HTTPClientDakara(HTTPClient):
         )
 
 
+@dataclass
 class WebSocketClientDakara(WebSocketClient):
     """WebSocket client connected to the Dakara server.
 
@@ -273,14 +260,6 @@ class WebSocketClientDakara(WebSocketClient):
     ...     header=header
     ... )
     >>> ws_client.run()
-
-    Args:
-        stop (Event): Event to stop the program.
-        errors (Queue): Queue of errors.
-        config (dict): Configuration for the server, the same as
-            HTTPClientDakara.
-        endpoint (str): Enpoint of the WebSocket connection, added to the URL.
-        header (dict): Header containing the authentication token.
     """
 
     def set_default_callbacks(self) -> None:
@@ -302,7 +281,7 @@ class WebSocketClientDakara(WebSocketClient):
         """Receive idle order.
 
         Args:
-            content (dict): Dictionary of the event
+            content: Dictionary of the event
         """
         logger.debug("Received idle order")
         self.callbacks["idle"]()
@@ -311,7 +290,7 @@ class WebSocketClientDakara(WebSocketClient):
         """Receive new playlist entry.
 
         Args:
-            content (dict): Dictionary of the event
+            content: Dictionary of the event
         """
         logger.debug("Received new playlist entry %i order", content["id"])
         self.callbacks["playlist_entry"](content)
@@ -320,7 +299,7 @@ class WebSocketClientDakara(WebSocketClient):
         """Receive a command.
 
         Args:
-            content (dict): Dictionary of the event
+            content: Dictionary of the event
         """
         command = content["command"]
         logger.debug("Received command %s order", command)

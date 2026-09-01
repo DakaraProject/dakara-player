@@ -39,6 +39,7 @@ class DakaraPlayer(Runner):
     """
 
     config: Config | dict
+    """Dakara player configuration."""
 
     def init_runner(self) -> None:
         """Initialization.
@@ -46,7 +47,7 @@ class DakaraPlayer(Runner):
         Creates the worker stop event.
 
         Args:
-            config (dict): Configuration for the program.
+            config: Configuration for the program.
         """
         # inform the user
         logger.debug("Started main")
@@ -70,6 +71,7 @@ class DakaraWorker(WorkerSafeThread):
     """
 
     config: Config | dict
+    """Dakara player configuration."""
 
     def init_worker(self) -> None:
         """Initialization.
@@ -77,7 +79,7 @@ class DakaraWorker(WorkerSafeThread):
         Load the config and set the logger loglevel.
 
         Args:
-            config (dict): Configuration for the program.
+            config: Configuration for the program.
         """
         # set thread
         self.set_thread(target=self.run)
@@ -92,8 +94,7 @@ class DakaraWorker(WorkerSafeThread):
         player is not known, raise an error.
 
         Returns:
-            dakara_player.media_player.base.MediaPlayer: Specialized class of
-            the media player.
+            Specialized class of the media player.
         """
         media_player_name = self.config["player"].get("player_name", "vlc")
 
@@ -114,12 +115,12 @@ class DakaraWorker(WorkerSafeThread):
 
         Then it starts the polling thread and waits for the end.
 
-        When `run` is called, the end can come for several reasons:
+        When `run` is called, it can end for several reasons:
 
-        * the main thread (who calls the worker thread) has caught a Ctrl+C
-          from the user;
+        * the main thread (who calls the worker thread) has caught a
+            <kdb>Ctrl</kdb>+<kdb>C</kdb> from the user;
         * an exception has been raised within the `run` method (directly in
-          the worker thread);
+            the worker thread);
         * an exception has been raised within the polling thread.
         """
         # get the different workers as context managers

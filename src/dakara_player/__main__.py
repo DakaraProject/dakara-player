@@ -52,7 +52,7 @@ def get_parser() -> ArgumentParser:
     """Get a parser.
 
     Returns:
-        argparse.ArgumentParser: Parser.
+        Parser.
     """
     # main parser
     parser = ArgumentParser(
@@ -117,11 +117,11 @@ def get_parser() -> ArgumentParser:
     return parser
 
 
-def play(args: Namespace):
+def play(args: Namespace) -> None:
     """Run the player.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     with handle_config_not_found():
         create_logger()
@@ -141,29 +141,29 @@ def play(args: Namespace):
         dakara.run()
 
 
-def create_config(args: Namespace):
+def create_config(args: Namespace) -> None:
     """Create the config file.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     create_logger(custom_log_format="%(message)s", custom_log_level="INFO")
     create_config_file("dakara_player.resources", CONFIG_FILE, args.force)
     logger.info("Please edit this file")
 
 
-def create_resources(args: Namespace):
+def create_resources(args: Namespace) -> None:
     """Create resource files.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     create_logger(custom_log_format="%(message)s", custom_log_level="INFO")
     create_resource_files(args.force)
     logger.info("You can now customize those files")
 
 
-def main():
+def main() -> None:
     """Main command."""
     parser = get_parser()
     args = parser.parse_args()
