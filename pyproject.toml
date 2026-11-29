@@ -5,11 +5,10 @@ authors = [
 ]
 description = "Media player for the Dakara Project"
 readme = "README.md"
-license = {file = "LICENSE"}
+license-files = ["LICENSE"]
 dynamic = ["version"]
 requires-python = ">= 3.10"
 classifiers = [
-        "License :: OSI Approved :: MIT License",
         "Programming Language :: Python",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.10",
@@ -20,6 +19,7 @@ classifiers = [
         "Environment :: X11 Applications",
         "Environment :: Win32 (MS Windows)",
         "Intended Audience :: End Users/Desktop",
+        "Development Status :: 5 - Production/Stable",
 ]
 dependencies = [
         "dakarabase>=2.3.0,<2.4.0",
