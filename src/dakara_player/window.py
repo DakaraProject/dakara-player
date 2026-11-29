@@ -1,19 +1,10 @@
 """Manage a window."""
 
 import logging
-import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from threading import Event, Thread
-from typing import ClassVar, Type
-
-if sys.version_info >= (3, 11, 0):
-    from typing import Self
-
-else:
-    from typing import Any
-
-    Self = Any  # type: ignore
+from typing import ClassVar, Self, Type
 
 try:
     import tkinter

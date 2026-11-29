@@ -3,21 +3,12 @@
 import ctypes
 import logging
 import platform
-import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
 from shutil import copy
-from typing import ClassVar, Iterator, Type
-
-if sys.version_info >= (3, 11, 0):
-    from typing import Self
-
-else:
-    from typing import Any
-
-    Self = Any  # type: ignore
+from typing import ClassVar, Iterator, Self, Type
 
 from dakara_base.exceptions import DakaraError
 
