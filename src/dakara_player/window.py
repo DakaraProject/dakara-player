@@ -2,114 +2,120 @@
 
 import logging
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
 from threading import Event, Thread
+from typing import ClassVar, Self, Type
 
 try:
     import tkinter
 
 except ImportError:
-    tkinter = None
+    tkinter = None  # type: ignore
 
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass
 class BaseWindowManager(ABC):
-    """Abstract class for window manager.
+    """Abstract class for window manager."""
 
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
-    """
+    GREETINGS: ClassVar[str] = "Abstract window manager selected"
+    """Message displayed when creating the class."""
 
-    GREETINGS = "Abstract window manager selected"
+    title: str = "No title"
+    """Title of the window."""
+
+    fullscreen: bool = False
+    """If `True`, the window is fullscreen."""
+
+    disabled: bool = False
+    """If `True`, no window are displayed."""
 
     @staticmethod
     @abstractmethod
-    def is_available():
+    def is_available() -> bool:
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
 
 
         Raises:
             WindowManagerNotAvailableError: If no window manager is available.
         """
+        raise NotImplementedError
 
-    def __init__(self, title="No title", fullscreen=False, disabled=False):
+    def __post_init__(self) -> None:
         if not self.is_available():
             raise WindowManagerNotAvailableError(
                 "This window manager cannot be initialized"
             )
 
         logger.debug(self.GREETINGS)
-        self.title = title
-        self.fullscreen = fullscreen
-        self.disabled = disabled
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self.open()
         return self
 
-    def __exit__(self, *args, **kwargs):
+    def __exit__(self, *args, **kwargs) -> None:
         self.close()
 
     @abstractmethod
-    def open(self):
+    def open(self) -> None:
         """Open the window."""
+        raise NotImplementedError
 
     @abstractmethod
-    def close(self):
+    def close(self) -> None:
         """Close the window."""
+        raise NotImplementedError
 
     @abstractmethod
-    def get_id(self):
+    def get_id(self) -> int | None:
         """Get window ID.
 
         Retuns:
-            int: ID of the window.
+            ID of the window. `None` if there are no windows.
         """
+        raise NotImplementedError
 
 
+@dataclass
 class DummyWindowManager(BaseWindowManager):
     """Dummy window manager.
 
     It never creates a window and is always available.
-
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
     """
 
-    GREETINGS = "Dummy window manager selected"
+    GREETINGS: ClassVar[str] = "Dummy window manager selected"
+    """Message displayed when creating the class."""
 
     @staticmethod
-    def is_available():
+    def is_available() -> bool:
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
         """
         return True
 
-    def open(self):
+    def open(self) -> None:
         """Open the window."""
 
-    def close(self):
+    def close(self) -> None:
         """Close the window."""
 
-    def get_id(self):
+    def get_id(self) -> int | None:
         """Get window ID.
 
         Retuns:
-            None: The ID is always `None`.
+            The ID is always `None`.
         """
         return None
 
 
+@dataclass
 class TkWindowManager(BaseWindowManager):
     """Tkinter window manager.
 
@@ -126,31 +132,38 @@ class TkWindowManager(BaseWindowManager):
 
     See:
         https://stackoverflow.com/q/66529633/4584444
-
-    Args:
-        title (str): Title of the window.
-        fullscreen (bool): If `True`, the window is fullscreen.
-        disabled (bool): If `True`, no window are displayed.
     """
 
-    GREETINGS = "Tk window selected"
+    GREETINGS: ClassVar[str] = "Tk window selected"
+    """Message displayed when creating the class."""
+
     ACTUALIZE_INTERVAL = 1000
+    """Interval between two checks if the window has to close."""
+
+    window_thread: Thread = field(init=False)
+    """Thread for the window."""
+
+    stop: Event = field(init=False, default_factory=Event)
+    """If set, destroy the window."""
+
+    ready: Event = field(init=False, default_factory=Event)
+    """Set when the window is ready to be used."""
+
+    id: int | None = None
+    """ID of the window."""
 
     @staticmethod
-    def is_available():
+    def is_available() -> bool:
         """Tell if this window manager can be initialized.
 
         Returns:
-            bool: `True` if the window managen can be initialized.
+            `True` if the window managen can be initialized.
         """
         return tkinter is not None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __post_init__(self):
+        super().__post_init__()
         self.window_thread = Thread(target=self.create_window)
-        self.stop = Event()
-        self.ready = Event()
-        self.id = None
 
     def create_window(self):
         """Create the window.
@@ -189,34 +202,34 @@ class TkWindowManager(BaseWindowManager):
         self.ready.set()
         window.mainloop()
 
-    def open(self):
+    def open(self) -> None:
         """Open the window."""
         logger.debug("Creating Tk window")
         self.window_thread.start()
 
-    def close(self):
+    def close(self) -> None:
         """Close the window."""
         self.ready.wait()
         logger.debug("Closing Tk window")
         self.stop.set()
         self.window_thread.join()
 
-    def get_id(self):
+    def get_id(self) -> int | None:
         """Get window ID.
 
         Retuns:
-            int: ID of the window.
+            ID of the window.
         """
         self.ready.wait()
         logger.debug("Getting Tk window ID")
         return self.id
 
 
-def get_window_manager_class():
+def get_window_manager_class() -> Type[BaseWindowManager]:
     """Give an available window manager class.
 
     Returns:
-        BaseWindowManager: Tries to return `TkWindowManager`, fallbacks to
+        Tries to return `TkWindowManager`, fallbacks to
         `DummyWindowManager`.
     """
     if TkWindowManager.is_available():
@@ -225,9 +238,8 @@ def get_window_manager_class():
     return DummyWindowManager
 
 
-WindowManager = get_window_manager_class()
-"""BaseWindowManager: Available window manager class.
-"""
+WindowManager: Type[BaseWindowManager] = get_window_manager_class()
+"""Available window manager class."""
 
 
 class WindowManagerNotAvailableError(Exception):

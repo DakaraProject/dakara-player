@@ -4,10 +4,14 @@ import json
 import logging
 import platform
 import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Type
 
+from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import safe
-from packaging.version import parse
+from packaging.version import Version, parse
 
 from dakara_player.media_player.base import (
     InvalidStateError,
@@ -20,27 +24,40 @@ from dakara_player.media_player.base import (
 )
 from dakara_player.mrl import mrl_to_path
 from dakara_player.vlc.check import is_vlc_available
-from dakara_player.window import DummyWindowManager, WindowManager
+from dakara_player.window import BaseWindowManager, DummyWindowManager, WindowManager
 
 if is_vlc_available():
     import vlc
 
 else:
-    from dakara_player.vlc import dummy_interface as vlc
+    from dakara_player.vlc import dummy_interface as vlc  # type: ignore
 
-    vlc.display_module_warning()
+    vlc.display_module_warning()  # type: ignore
 
 
 METADATA_KEYS_COUNT = len(vlc.Meta.__dict__["_enum_names_"])
+"""Number of metadata slots available."""
+
 METADATA_MARKER_KEY = "set_by"
+"""Key used to mark a metadata slot, so data can be stored in it.
+
+Used as `{METADATA_MARKER_KEY: METADATA_MARKER_VALUE}`.
+"""
+
 METADATA_MARKER_VALUE = "dakara"
+"""Value used to mark a metadata slot, so data can be stored in it.
+
+Used as `{METADATA_MARKER_KEY: METADATA_MARKER_VALUE}`.
+"""
 
 IDLE_DURATION = 3600
+"""Duration of the idle screen. The idle screen is looped."""
 
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(kw_only=True)
 class MediaPlayerVlc(MediaPlayer):
     """Class to manipulate VLC.
 
@@ -48,61 +65,49 @@ class MediaPlayerVlc(MediaPlayer):
     automatically on exit.
 
     Any exception in callbacks make the application to crash.
-
-    Args:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        config (dict): Dictionary of configuration.
-        tempdir (pathlib.Path): Path of the temporary directory.
-
-    Attributes:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        player_name (str): Name of VLC.
-        fullscreen (bool): If `True`, VLC will be fullscreen.
-        kara_folder_path (pathlib.Path): Path to the karaoke folder.
-        callbacks (dict): High level callbacks associated with the media
-            player.
-        warn_long_exit (bool): If `True`, display a warning message if the media
-            player takes too long to stop.
-        durations (dict of int): Duration of the different screens in seconds.
-        text_paths (dict of pathlib.Path): Path of the different text screens.
-        text_generator (dakara_player.text_generator.TextGenerator): Text
-            generator instance.
-        background_loader
-        (dakara_player.background_loader.BackgroundLoader): Background
-            loader instance.
-        media_parameters (list of str): Extra parameters passed to the media.
-        instance (vlc.Instance): Instance of VLC.
-        player (vlc.MediaPlayer): VLC player.
-        event_manager (vlc.EventManager): VLC event manager.
-        vlc_callbacks (dict): Low level callbacks associated with VLC.
     """
 
     player_name = "VLC"
+    """Name of VLC."""
+
+    media_parameters: list[str] = field(init=False)
+    """Extra parameters passed to medias."""
+
+    window: BaseWindowManager = field(init=False)
+    """Window object where VLC can render in."""
+
+    instance: vlc.Instance = field(init=False)
+    """Instance of VLC."""
+
+    player: vlc.MediaPlayer = field(init=False)
+    """Instance of VLC player."""
+
+    event_manager: vlc.EventManager = field(init=False)
+    """Instance of VLC event manager."""
+
+    vlc_callbacks: dict[vlc.EventType, Callable] = field(
+        init=False, default_factory=dict
+    )
+    """Low level callbacks associated with VLC."""
 
     @staticmethod
-    def is_available():
+    def is_available() -> bool:
         """Indicate if VLC is available.
 
         Returns:
-            bool: `True` if VLC is useable.
+            `True` if VLC is useable.
         """
         return is_vlc_available()
 
-    def init_player(self, config, tempdir):
+    def init_player(self, config: Config | dict, tempdir: Path):
         """Initialize the objects of VLC.
 
         Actions performed in this method should not have any side effects
         (query file system, etc.).
 
         Args:
-            config (dict): Dictionary of configuration.
-            tempdir (pathlib.Path): Path of the temporary directory.
+            config: Dictionary of configuration.
+            tempdir: Path of the temporary directory.
         """
         # parameters
         config_vlc = config.get("vlc") or {}
@@ -110,7 +115,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # window for VLC
         if config_vlc.get("use_default_window", False):
-            window_manager_class = DummyWindowManager
+            window_manager_class: Type[BaseWindowManager] = DummyWindowManager
 
         else:
             window_manager_class = WindowManager
@@ -125,10 +130,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.player = self.instance.media_player_new()
         self.event_manager = self.player.event_manager()
 
-        # vlc callbacks
-        self.vlc_callbacks = {}
-
-    def load_player(self):
+    def load_player(self) -> None:
         """Perform actions with side effects for VLC initialization."""
         # check VLC version
         self.check_version()
@@ -144,12 +146,12 @@ class MediaPlayerVlc(MediaPlayer):
         logger.info("VLC %s", self.get_version_str())
 
     @on_playing_this(["song"], default_return=0)
-    def get_timing(self):
+    def get_timing(self) -> int:
         """Get VLC timing.
 
         Returns:
-            int: Current song timing in seconds if a song is playing, or 0 when
-                idle or during transition screen.
+            Current song timing in seconds if a song is playing, or 0 when idle
+            or during transition screen.
         """
         timing = self.player.get_time()
 
@@ -160,13 +162,13 @@ class MediaPlayerVlc(MediaPlayer):
         return timing // 1000
 
     @staticmethod
-    def get_version():
+    def get_version() -> Version:
         """Get VLC version.
 
         VLC version given by the lib is on the form "x.y.z CodeName" in bytes.
 
         Returns:
-            packaging.version.Version: Parsed version of VLC.
+            Parsed version of VLC.
 
         Raises:
             VersionNotFoundError: If the version cannot be parsed.
@@ -179,7 +181,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         raise VersionNotFoundError("Unable to get VLC version")
 
-    def check_version(self):
+    def check_version(self) -> None:
         """Check that VLC is at least version 3.
 
         Raises:
@@ -195,7 +197,7 @@ class MediaPlayerVlc(MediaPlayer):
                 "This version of VLC is known to not work with Dakara player"
             )
 
-    def set_vlc_default_callbacks(self):
+    def set_vlc_default_callbacks(self) -> None:
         """Set VLC default callbacks."""
         self.set_vlc_callback(
             vlc.EventType.MediaPlayerEndReached, self.handle_end_reached
@@ -206,45 +208,45 @@ class MediaPlayerVlc(MediaPlayer):
         self.set_vlc_callback(vlc.EventType.MediaPlayerPlaying, self.handle_playing)
         self.set_vlc_callback(vlc.EventType.MediaPlayerPaused, self.handle_paused)
 
-    def set_vlc_callback(self, event, callback):
+    def set_vlc_callback(self, event: vlc.EventType, callback: Callable) -> None:
         """Assing an arbitrary callback to a VLC event.
 
         Callback is attached to the VLC event manager and added to the
         `vlc_callbacks` dictionary.
 
         Args:
-            event (vlc.EventType): VLC event to attach the callback to, name of
-                the callback in the `vlc_callbacks` attribute.
-            callback (function): Function to assign.
+            event: VLC event to attach the callback to, name of the callback in
+                the `vlc_callbacks` attribute.
+            callback: Function to assign.
         """
         self.vlc_callbacks[event] = callback
         self.event_manager.event_attach(event, callback)
 
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if VLC is playing something.
 
         Returns:
-            bool: `True` if VLC is playing something.
+            `True` if VLC is playing something.
         """
         return self.player.get_state() == vlc.State.Playing
 
-    def is_paused(self):
+    def is_paused(self) -> bool:
         """Query if VLC is paused.
 
         Returns:
-            bool: True if VLC is paused.
+            True if VLC is paused.
         """
         return self.player.get_state() == vlc.State.Paused
 
-    def is_playing_this(self, what):
+    def is_playing_this(self, what: str) -> bool:
         """Query if VLC is playing the requested media type.
 
         Args:
-            what (str): Tell if VLC current track is of the requested type, but
-                not if it is actually playing it (it can be in pause).
+            what: Tell if VLC current track is of the requested type, but not
+                if it is actually playing it (it can be in pause).
 
         Returns:
-            bool: `True` if VLC is playing the requested type.
+            `True` if VLC is playing the requested type.
         """
         media = self.player.get_media()
 
@@ -260,24 +262,29 @@ class MediaPlayerVlc(MediaPlayer):
 
         return get_metadata(media)["type"] == what
 
-    def play(self, what):
+    def play(self, what: str) -> None:
         """Request VLC to play something.
 
         Args:
-            what (str): What media to play.
+            what: What media to play.
 
         Raises:
             ValueError: If the action to play is unknown.
         """
         if what == "idle":
+            assert self.idle_item is not None
             media = get_idle_media(self.idle_item, self.media_parameters)
 
         elif what == "transition":
+            assert self.entry is not None
+            assert type(self.entry.items["transition"]) is MediaPlayerItemTransition
             media = get_transition_media(
                 self.entry.items["transition"], self.media_parameters
             )
 
         elif what == "song":
+            assert self.entry is not None
+            assert type(self.entry.items["song"]) is MediaPlayerItemSong
             media = get_song_media(self.entry.items["song"], self.media_parameters)
 
         else:
@@ -287,7 +294,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.player.play()
 
     @on_playing_this(["transition", "song"])
-    def pause(self):
+    def pause(self) -> None:
         """Request VLC to pause.
 
         Can only work on transition screens or songs. Pausing should have no
@@ -301,7 +308,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.player.pause()
 
     @on_playing_this(["transition", "song"])
-    def resume(self):
+    def resume(self) -> None:
         """Request VLC to resume playing.
 
         Can only work on transition screens or songs. Resuming should have no
@@ -315,26 +322,28 @@ class MediaPlayerVlc(MediaPlayer):
         self.player.play()
 
     @on_playing_this(["song"])
-    def restart(self):
+    def restart(self) -> None:
         """Request to restart the current media.
 
         Can only work on songs.
         """
         logger.info("Restarting media")
         self.player.set_time(0)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["transition", "song"])
-    def skip(self, no_callback=False):
+    def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
         Can only work on transition screens or songs. VLC should continue
         playing, but media has to be considered already finished.
 
         Args:
-            no_callback (bool): If `True`, no callback to signal the song has
-                finished will be executed.
+            no_callback: If `True`, no callback to signal the song has finished
+                will be executed.
         """
+        assert self.entry is not None
         logger.info("Skipping '%s'", self.entry.title)
         if not no_callback:
             self.callbacks["finished"](self.entry.id)
@@ -342,7 +351,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.clear_playlist_entry()
 
     @on_playing_this(["song"])
-    def rewind(self):
+    def rewind(self) -> None:
         """Request to rewind a few seconds the media.
 
         Can only work on songs. It cannot rewind before the beginning of the
@@ -358,10 +367,11 @@ class MediaPlayerVlc(MediaPlayer):
 
         logger.info("Rewinding media")
         self.player.set_time(timing)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["song"])
-    def fast_forward(self):
+    def fast_forward(self) -> None:
         """Request to fast forward a few seconds the media.
 
         Can only work on songs. It cannot advance passed the end of the media.
@@ -371,15 +381,18 @@ class MediaPlayerVlc(MediaPlayer):
             self.player.get_time() + self.durations["rewind_fast_forward"] * 1000
         )
 
-        if timing > self.player.get_media().get_duration():
+        media = self.player.get_media()
+        assert media is not None
+        if timing > media.get_duration():
             self.skip()
             return
 
         logger.info("Fast forwarding media")
         self.player.set_time(timing)
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
-    def stop_player(self):
+    def stop_player(self) -> None:
         """Request to stop VLC."""
         # stopping VLC
         logger.info("Stopping player")
@@ -390,7 +403,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.window.close()
 
     @safe
-    def handle_end_reached(self, event):
+    def handle_end_reached(self, event: vlc.EventType) -> None:
         """Callback called when a media ends.
 
         This happens when:
@@ -402,7 +415,7 @@ class MediaPlayerVlc(MediaPlayer):
         A new thread is created in any case.
 
         Args:
-            event (vlc.EventType): VLC event object.
+            event: VLC event object.
 
         Raises:
             InvalidStateError: If the context of call of this callback is
@@ -412,6 +425,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the transition screen has finished, request to play the song itself
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             thread = self.create_thread(target=self.play, args=("song",))
             thread.start()
@@ -420,6 +434,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the song has finished, so clean memory and call the according callback
         if self.is_playing_this("song"):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -437,7 +452,7 @@ class MediaPlayerVlc(MediaPlayer):
         raise InvalidStateError("End reached on an undeterminated state")
 
     @safe
-    def handle_encountered_error(self, event):
+    def handle_encountered_error(self, event: vlc.EventType) -> None:
         """Callback called when error occurs
 
         There is no way to capture error message, so only a generic error
@@ -445,16 +460,17 @@ class MediaPlayerVlc(MediaPlayer):
         `callbacks["error"]`
 
         Args:
-            event (vlc.EventType): VLC event object.
+            event: VLC event object.
         """
         logger.debug("Error callback called")
 
         # the current song media has an error, skip the song, log the error and
         # call error callback
         if self.is_playing_this("song"):
-            logger.error(
-                "Unable to play '%s'", mrl_to_path(self.player.get_media().get_mrl())
-            )
+            media = self.player.get_media()
+            assert media is not None
+            logger.error("Unable to play '%s'", mrl_to_path(media.get_mrl()))
+            assert self.entry is not None
             self.callbacks["error"](self.entry.id, "Unable to play current song")
             self.skip()
 
@@ -463,7 +479,7 @@ class MediaPlayerVlc(MediaPlayer):
         # do not assess other errors
 
     @safe
-    def handle_playing(self, event):
+    def handle_playing(self, event: vlc.EventType) -> None:
         """Callback called when playing has started.
 
         This happens when:
@@ -473,7 +489,7 @@ class MediaPlayerVlc(MediaPlayer):
             - An idle screen starts.
 
         Args:
-            event (vlc.EventType): VLC event object.
+            event: VLC event object.
 
         Raises:
             InvalidStateError: If the context of call of this callback is
@@ -481,6 +497,7 @@ class MediaPlayerVlc(MediaPlayer):
         """
         logger.debug("Playing callback called")
         media = self.player.get_media()
+        assert media is not None
 
         # the media or the transition is resuming from pause
         # it is pretty hard to detect this case, as we do not have a previous
@@ -490,6 +507,7 @@ class MediaPlayerVlc(MediaPlayer):
         if (
             self.is_playing_this("transition") or self.is_playing_this("song")
         ) and get_metadata(media)["started"]:
+            assert self.entry is not None
             self.callbacks["resumed"](self.entry.id, self.get_timing())
             logger.debug("Resumed play")
 
@@ -497,6 +515,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the transition screen starts to play
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             self.callbacks["started_transition"](self.entry.id)
             update_metadata(media, {"started": True})
             logger.info("Playing transition screen for '%s'", self.entry.title)
@@ -505,6 +524,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the song starts to play
         if self.is_playing_this("song"):
+            assert self.entry is not None
             self.callbacks["started_song"](self.entry.id)
 
             # set instrumental track if necessary
@@ -517,7 +537,7 @@ class MediaPlayerVlc(MediaPlayer):
                 "Now playing '%s' (%s)",
                 self.entry.title,
                 mrl_to_path(
-                    self.player.get_media().get_mrl()
+                    media.get_mrl()
                 ),  # print what the player is currently playing
             )
 
@@ -532,24 +552,25 @@ class MediaPlayerVlc(MediaPlayer):
         raise InvalidStateError("Playing on an undeterminated state")
 
     @safe
-    def handle_paused(self, event):
+    def handle_paused(self, event: vlc.EventType) -> None:
         """Callback called when pause is set.
 
         Args:
-            event (vlc.EventType): VLC event object.
+            event: VLC event object.
         """
         logger.debug("Paused callback called")
 
         # call paused callback
+        assert self.entry is not None
         self.callbacks["paused"](self.entry.id, self.get_timing())
 
         logger.debug("Paused")
 
-    def set_window(self, id):
+    def set_window(self, id: int | None) -> None:
         """Associate an existing window to VLC
 
         Args:
-            id (int): ID of the window.
+            id: ID of the window.
 
         Raises:
             NotImplementedError: If the current platform is not supported.
@@ -584,11 +605,11 @@ def set_metadata(media: vlc.Media, metadata: dict) -> int:
     The metadata is stored in the media and can be recovered from anywhere.
 
     Args:
-        media (vlc.Media): Media to set metadata in.
-        metadata (any): JSON representable data.
+        media: Media to set metadata in.
+        metadata: JSON representable data. Must be a dictionary.
 
     Returns:
-        int: Key where metadata are written.
+        Key where metadata are written.
 
     Raises:
         ValueError: If the media has no free metadata to use.
@@ -615,10 +636,10 @@ def get_metadata(media: vlc.Media) -> dict:
     the metadata marker
 
     Args:
-        media (vlc.Media): Media to get metadata from.
+        media: Media to get metadata from.
 
     Returns:
-        any: JSON representable data.
+        Dictionary of metadata.
 
     Raises:
         ValueError: If the media has no valid metadata.
@@ -650,11 +671,11 @@ def update_metadata(media: vlc.Media, metadata: dict) -> int:
     `set_metadata`, and will update the metadata with the provided ones.
 
     Args:
-        media (vlc.Media): Media to update metadata in.
-        metadata (any): JSON representable data.
+        media: Media to update metadata in.
+        metadata: JSON representable data. Must be a dictionary.
 
     Returns:
-        int: Key where metadata are written.
+        Key where metadata are written.
     """
     try:
         metadata_current = get_metadata(media)
@@ -665,15 +686,15 @@ def update_metadata(media: vlc.Media, metadata: dict) -> int:
     return set_metadata(media, {**metadata_current, **metadata})
 
 
-def get_instance(instance_parameters=None):
+def get_instance(instance_parameters: list[str] | None = None) -> vlc.Instance:
     """Get a VLC instance with parameters.
 
     Args:
-        instance_parameters (list of str): List of parameters. Must be in the
-            form "--option=value".
+        instance_parameters: List of parameters. Must be in the form
+            "--option=value".
 
     Returns:
-        vlc.Instance: New instance.
+        New instance.
 
     Raises:
         UnavailableInstanceError: If an instance cannot be obtained without
@@ -703,13 +724,12 @@ def get_transition_media(
     """Create a transition media for VLC.
 
     Args:
-        transition (MediaPlayerItemTransition): Transition item that contains
-            all data.
-        media_parameters (list of str): Media parameters to pass to VLC. Must
-            be in the form `option=value` (without the leading `--`).
+        transition: Transition item that contains all data.
+        media_parameters: Media parameters to pass to VLC. Must be in the form
+            `option=value` (without the leading `--`).
 
     Returns:
-        vlc.Media: VLC media for the transition.
+        VLC media for the transition.
     """
     media = vlc.Media(
         transition.path.as_uri(),
@@ -727,12 +747,12 @@ def get_song_media(song: MediaPlayerItemSong, media_parameters: list[str]) -> vl
     """Create a song media for VLC.
 
     Args:
-        song (MediaPlayerItemSong): Song item that contains all data.
-        media_parameters (list of str): Media parameters to pass to VLC. Must
-            be in the form `option=value` (without the leading `--`).
+        song: Song item that contains all data.
+        media_parameters: Media parameters to pass to VLC. Must be in the form
+            `option=value` (without the leading `--`).
 
     Returns:
-        vlc.Media: VLC media for the song.
+        VLC media for the song.
     """
     media = vlc.Media(
         song.path.as_uri(),
@@ -761,7 +781,7 @@ def set_instrumental_file(song: MediaPlayerItemSong, media: vlc.Media) -> None:
     states it has been valid since VLC 3.0.0) do not support to add slaves.
 
     Args:
-        song (MediaPlayerItemSong): Song item that contains all data.
+        song: Song item that contains all data.
         vlc.Media: VLC media for the song.
     """
     assert song.instrumental_path is not None
@@ -795,7 +815,7 @@ def set_instrumental_track(song: MediaPlayerItemSong, media: vlc.Media) -> None:
     Note that for VLC the track number is not limited to audio tracks.
 
     Args:
-        song (MediaPlayerItemSong): Song item that contains all data.
+        song: Song item that contains all data.
         vlc.Media: VLC media for the song.
     """
     assert song.instrumental_track is not None
@@ -821,12 +841,12 @@ def get_idle_media(idle: MediaPlayerItemIdle, media_parameters: list[str]) -> vl
     """Create an idle screen media for VLC.
 
     Args:
-        idle (MediaPlayerItemIdle): Idle item that contains all data.
-        media_parameters (list of str): Media parameters to pass to VLC. Must
-            be in the form `option=value` (without the leading `--`).
+        idle: Idle item that contains all data.
+        media_parameters: Media parameters to pass to VLC. Must be in the form
+            `option=value` (without the leading `--`).
 
     Returns:
-        vlc.Media: VLC media for the idle screen.
+        VLC media for the idle screen.
     """
     media = vlc.Media(
         idle.path.as_uri(),

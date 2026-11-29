@@ -3,10 +3,13 @@
 import logging
 import re
 from abc import ABC
+from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
+from typing import Any, Type
 
 import python_mpv_jsonipc as mpv
+from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import safe
 from packaging.version import Version, parse
@@ -22,13 +25,11 @@ from dakara_player.media_player.base import (
 )
 from dakara_player.mpv.check import is_mpv_available
 
-logger = logging.getLogger(__name__)
-mpv_logger = logging.getLogger("mpv")
-
 SUBTITLE_EXTENSIONS = [
     ".ass",
     ".ssa",
 ]
+"""Known common extensions."""
 
 MPV_ERROR_LEVELS = {
     "fatal": logging.CRITICAL,
@@ -37,8 +38,13 @@ MPV_ERROR_LEVELS = {
     "info": logging.INFO,
     "debug": logging.DEBUG,
 }
+"""Mapping of error levels."""
+
+logger = logging.getLogger(__name__)
+mpv_logger = logging.getLogger("mpv")
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpv(MediaPlayer, ABC):
     """Abstract class to manipulate mpv.
 
@@ -48,18 +54,19 @@ class MediaPlayerMpv(MediaPlayer, ABC):
     """
 
     player_name = "mpv"
+    """Name of the media player."""
 
     @staticmethod
-    def is_available():
+    def is_available() -> bool:
         """Indicate if mpv is available.
 
         Returns:
-            bool: `True` if mpv is useable.
+            `True` if mpv is useable.
         """
         return is_mpv_available()
 
     @staticmethod
-    def get_version():
+    def get_version() -> Version:
         """Get media player version.
 
         mpv versions are in the form "vMAJOR.MINOR.PATCH" for releases, older
@@ -68,7 +75,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         where BUILD is whatever build information was included in the string.
 
         Returns:
-            packaging.version.Version: Parsed version of mpv.
+            Parsed version of mpv.
 
         Raises:
             VersionNotFoundError: If unable to parse version.
@@ -89,18 +96,17 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         raise VersionNotFoundError("Unable to get mpv version")
 
     @staticmethod
-    def get_class_from_version(version):
+    def get_class_from_version(version: Version) -> "Type[MediaPlayerMpv]":
         """Get the mpv media player class according to installed version.
 
         Args:
-            version (packaging.version.Version): Arbitrary mpv version to use.
+            version: Arbitrary mpv version to use.
 
         Returns:
-            MediaPlayerMpv: Will return the class adapted to the version of mpv:
-
-                - `MediaPlayerMpvPost0340` if mpv newer than 0.34.0;
-                - `MediaPlayerMpvPost0330` if mpv newer than 0.33.0;
-                - `MediaPlayerMpvOld` as default.
+            Will return the class adapted to the version of mpv:
+            - `MediaPlayerMpvPost0340` if mpv newer than 0.34.0;
+            - `MediaPlayerMpvPost0330` if mpv newer than 0.33.0;
+            - `MediaPlayerMpvOld` as default.
 
         Raises:
             MpvTooOldError: if MPV version is lower than 0.28.0
@@ -122,12 +128,11 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         return MediaPlayerMpvOld
 
     @staticmethod
-    def from_version(*args, **kwargs):
+    def from_version(*args, **kwargs) -> "MediaPlayerMpv":
         """Instanciate the right mpv media player class.
 
         Returns:
-            MediaPlayer: Instance of the mpv media player for the correct
-            version of mpv.
+            Instance of the mpv media player for the correct version of mpv.
         """
         try:
             config = kwargs.get("config") or args[2]
@@ -139,6 +144,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         return MediaPlayerMpv.get_class_from_version(version)(*args, **kwargs)
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvOld(MediaPlayerMpv):
     """Class to manipulate old mpv versions (< 0.33.0).
 
@@ -146,48 +152,23 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
     automatically on exit.
 
     Any exception in callbacks make the application to crash.
-
-    Args:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        config (dict): Dictionary of configuration.
-        tempdir (pathlib.Path): Path of the temporary directory.
-
-    Attributes:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        player_name (str): Name of mpv.
-        fullscreen (bool): If `True`, mpv will be fullscreen.
-        kara_folder_path (pathlib.Path): Path to the karaoke folder.
-        playlist_entry (dict): Playlist entyr object.
-        callbacks (dict): High level callbacks associated with the media
-            player.
-        warn_long_exit (bool): If `True`, display a warning message if the media
-            player takes too long to stop.
-        durations (dict of int): Duration of the different screens in seconds.
-        text_paths (dict of pathlib.Path): Path of the different text screens.
-        text_generator (dakara_player.text_generator.TextGenerator): Text
-            generator instance.
-        background_loader
-        (dakara_player.background_loader.BackgroundLoader): Background
-            loader instance.
-        player (mpv.MPV): Instance of mpv.
-        player_data (dict): Extra data of the player.
     """
 
-    def init_player(self, config, tempdir):
+    player: mpv.MPV = field(init=False)
+    """Instance of mpv."""
+
+    player_data: dict[str, Any] = field(init=False, default_factory=dict)
+    """Extra data of the player."""
+
+    def init_player(self, config: Config | dict, tempdir: Path) -> None:
         """Initialize the objects of mpv.
 
         Actions performed in this method should not have any side effects
         (query file system, etc.).
 
         Args:
-            config (dict): Dictionary of configuration.
-            tempdir (pathlib.Path): Path of the temporary directory.
+            config: Dictionary of configuration.
+            tempdir: Path of the temporary directory.
         """
         # set mpv player options and logging
         loglevel = config.get("loglevel", "info")
@@ -195,10 +176,9 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.set_player_from_dict(config.get("mpv"))
 
         # player objects
-        self.player_data = {}
         self.player_data["skip"] = False
 
-    def load_player(self):
+    def load_player(self) -> None:
         """Perform actions with side effects for mpv initialization."""
         # set mpv callbacks
         self.set_mpv_default_callbacks()
@@ -224,29 +204,29 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.image_display_duration = "inf"
 
     @on_playing_this(["song"], default_return=0)
-    def get_timing(self):
+    def get_timing(self) -> int:
         """Get mpv timing.
 
         Returns:
-            int: Current song timing in seconds if a song is playing, or 0 when
-                idle or during transition screen.
+            Current song timing in seconds if a song is playing, or 0 when idle
+            or during transition screen.
         """
         timing = self.player.time_pos or 0
 
         return int(timing)
 
-    def set_mpv_default_callbacks(self):
+    def set_mpv_default_callbacks(self) -> None:
         """Set mpv default callbacks."""
         self.player.bind_event("end-file", self.handle_end_file)
         self.player.bind_event("start-file", self.handle_start_file)
         self.player.bind_event("pause", self.handle_pause)
         self.player.bind_event("unpause", self.handle_unpause)
 
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if mpv is playing something.
 
         Returns:
-            bool: `True` if mpv is playing something.
+            `True` if mpv is playing something.
 
         Raises:
             AssertError: If too many intries are present in the mpv internal
@@ -266,15 +246,15 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         media = playlist[0]
         return media.get("playing", False)
 
-    def is_paused(self):
+    def is_paused(self) -> bool:
         """Query if mpv is paused.
 
         Returns:
-            bool: `True` if mpv is paused.
+            `True` if mpv is paused.
         """
         return self.player.pause
 
-    def is_playing_this(self, what):
+    def is_playing_this(self, what: str) -> bool:
         """Query if mpv is playing the requested media type.
 
         It is pretty difficult to get what mpv is/was playing, as it does not
@@ -285,11 +265,11 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         weak. I don't have any better solution for now.
 
         Args:
-            what (str): Tell if mpv current track is of the requested type, but
-                not if it is actually playing it (it can be in pause).
+            what: Tell if mpv current track is of the requested type, but not
+                if it is actually playing it (it can be in pause).
 
         Returns:
-            bool: `True` if mpv is playing the requested type.
+            `True` if mpv is playing the requested type.
 
         Raises:
             AssertError: If too many entries are present in the mpv internal
@@ -310,6 +290,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         media_path = Path(media_raw)
 
         if what == "idle":
+            assert self.idle_item is not None
             return media_path == self.idle_item.path
 
         # if no playlist entry is set
@@ -318,12 +299,14 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         return media_path == self.entry.items[what].path
 
-    def set_player_from_dict(self, data: dict | None) -> None:
+    def set_player_from_dict(
+        self, data: dict[str, str | list[str] | int] | None
+    ) -> None:
         """Set player attributes from a dictionary.
 
         Args:
-            data (dict): Attributes to pass. If `play` is among them, then it
-                is passed as an argument to the `play` method instead.
+            data: Attributes to pass. If `play` is among them, then it is
+                passed as an argument to the `play` method instead.
         """
         logger.debug("Setting player with\n%s", pformat(data, width=1, indent=1))
 
@@ -332,6 +315,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # call the play method if `play` is in data dictionary
         if play_data := data.pop("play", None):
+            assert type(play_data) is str
             self.player.play(play_data)
 
         # set other values
@@ -348,11 +332,11 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 )
                 continue
 
-    def play(self, what):
+    def play(self, what: str) -> None:
         """Request mpv to play something.
 
         Args:
-            what (str): What media to play.
+            what: What media to play.
 
         Raises:
             ValueError: If the action to play is unknown.
@@ -364,18 +348,26 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = False
         self.player.end = "none"
 
+        data: dict[str, str | list[str] | int]
         if what == "idle":
             # if already idle, do nothing
             if self.is_playing_this("idle"):
                 return
 
-            data = get_idle_data(self.idle_item)
+            assert self.idle_item is not None
+            data = get_idle_data(self.idle_item)  # type: ignore
 
         elif what == "transition":
-            data = get_transition_data(self.entry.items["transition"])
+            assert self.entry is not None
+            item = self.entry.items["transition"]
+            assert type(item) is MediaPlayerItemTransition
+            data = get_transition_data(item)  # type: ignore
 
         elif what == "song":
-            data = get_song_data(self.entry.items["song"])
+            assert self.entry is not None
+            item = self.entry.items["song"]
+            assert type(item) is MediaPlayerItemSong
+            data = get_song_data(item)
 
         else:
             raise ValueError("Unexpected action to play: {}".format(what))
@@ -383,7 +375,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.set_player_from_dict(data)
 
     @on_playing_this(["transition", "song"])
-    def pause(self):
+    def pause(self) -> None:
         """Request mpv to pause or unpause.
 
         Can only work on transition screens or songs. Pausing should have no
@@ -397,7 +389,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = True
 
     @on_playing_this(["transition", "song"])
-    def resume(self):
+    def resume(self) -> None:
         """Request mpv to resume playing.
 
         Can only work on transition screens or songs. Resuming should have no
@@ -411,26 +403,28 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.pause = False
 
     @on_playing_this(["song"])
-    def restart(self):
+    def restart(self) -> None:
         """Request to restart the current media.
 
         Can only work on songs.
         """
         logger.info("Restarting media")
         self.player.time_pos = 0
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["transition", "song"])
-    def skip(self, no_callback=False):
+    def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
         Can only work on transition screens or songs. mpv should
         continue playing, but media has to be considered already finished.
 
         Args:
-            no_callback (bool): If `True`, no callback to signal the song has
-                finished will be executed.
+            no_callback: If `True`, no callback to signal the song has finished
+                will be executed.
         """
+        assert self.entry is not None
         logger.info("Skipping '%s'", self.entry.title)
         self.player_data["skip"] = True
         if not no_callback:
@@ -439,12 +433,13 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.clear_playlist_entry()
 
     @on_playing_this(["song"])
-    def rewind(self):
+    def rewind(self) -> None:
         """Request to rewind a few seconds the media.
 
         Can only work on songs. It cannot rewind before the beginning of the
         media. In that case, restart the song.
         """
+        assert self.player.time_pos is not None
         timing = self.player.time_pos - self.durations["rewind_fast_forward"]
 
         if timing < 0:
@@ -453,15 +448,17 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         logger.info("Rewinding media")
         self.player.time_pos = timing
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
     @on_playing_this(["song"])
-    def fast_forward(self):
+    def fast_forward(self) -> None:
         """Request to fast forward a few seconds the media.
 
         Can only work on songs. It cannot advance passed the end of the media.
         In that case, skip the song.
         """
+        assert self.player.time_pos is not None
         timing = self.player.time_pos + self.durations["rewind_fast_forward"]
 
         if timing > self.player.duration:
@@ -470,26 +467,27 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         logger.info("Fast forwarding media")
         self.player.time_pos = timing
+        assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
-    def stop_player(self):
+    def stop_player(self) -> None:
         """Request to stop mpv."""
         logger.info("Stopping player")
         self.player.terminate()
         logger.debug("Stopped player")
 
-    def set_playlist_entry_player(self, playlist_entry):
+    def set_playlist_entry_player(self, playlist_entry: dict) -> None:
         """Prepare player for new playlist entry.
 
         Args:
-            playlist_entry (dict): Playlist entry object.
+            playlist_entry: Playlist entry object.
         """
         # if the player is playing the idle screen, mark to skip it
         if self.is_playing_this("idle"):
             self.player_data["skip"] = True
 
     @safe
-    def handle_end_file(self, event):
+    def handle_end_file(self, event: dict) -> None:
         """Callback called when a media ends.
 
         This happens when:
@@ -499,7 +497,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             - A song ends because it has been skipped, this case is ignored.
 
         Args:
-            event (dict): Mpv event.
+            event: Mpv event.
 
         Raises:
             InvalidStateError: If the context of call of this callback is
@@ -518,6 +516,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the transition screen has finished, request to play the song itself
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             self.play("song")
 
@@ -525,6 +524,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the song has finished, so clean memory and call the according callback
         if self.is_playing_this("song"):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -535,7 +535,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         raise InvalidStateError("End file on an undeterminated state")
 
     @safe
-    def handle_log_messages(self, loglevel, component, message):
+    def handle_log_messages(self, loglevel: str, component: str, message: str) -> None:
         """Callback called when a log message occurs.
 
         Direct the message to the logger for Dakara Player. If the level is
@@ -543,9 +543,9 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         media.
 
         Args:
-            loglevel (str): Level of the log message.
-            component (str): Component of mpv that generated the message.
-            message (str): Actual log message.
+            loglevel: Level of the log message.
+            component: Component of mpv that generated the message.
+            message: Actual log message.
         """
         logger.debug("Log message callback called")
         intlevel = MPV_ERROR_LEVELS.get(loglevel, logging.NOTSET)
@@ -556,6 +556,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         # handle all errors here
         if intlevel == logging.CRITICAL:
             if self.is_playing_this("song"):
+                assert self.entry is not None
                 logger.error("Unable to play '%s'", self.player.path)
                 self.callbacks["error"](
                     self.entry.id,
@@ -564,7 +565,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 self.skip()
 
     @safe
-    def handle_start_file(self, event):
+    def handle_start_file(self, event: dict) -> None:
         """Callback called when a media starts.
 
         This happens when:
@@ -573,7 +574,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             - A idle screen starts.
 
         Args:
-            event (dict): Mpv event.
+            event: Mpv event.
 
         Raises:
             InvalidStateError: If the context of call of this callback is
@@ -583,6 +584,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the transition screen starts to play
         if self.is_playing_this("transition"):
+            assert self.entry is not None
             self.callbacks["started_transition"](self.entry.id)
             logger.info("Playing transition screen for '%s'", self.entry.title)
 
@@ -590,6 +592,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         # the song starts to play
         if self.is_playing_this("song"):
+            assert self.entry is not None
             self.callbacks["started_song"](self.entry.id)
             logger.info(
                 "Now playing '%s' (%s)",
@@ -607,8 +610,10 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         raise InvalidStateError("Start file on an undeterminated state")
 
-    def get_track_id_audio_list(self):
+    def get_track_id_audio_list(self) -> list[int]:
         """Get ID of audio tracks for the current media.
+
+        Note this function is only available for debug purposes.
 
         Returns:
             list of int: ID of audio tracks in the media.
@@ -620,38 +625,41 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         return audio
 
     @safe
-    def handle_pause(self, event):
+    def handle_pause(self, event: dict) -> None:
         """Callback called when paused.
 
         Args:
-            event (dict): Mpv event.
+            event: Mpv event.
         """
         logger.debug("Pause callback called")
 
         # call paused callback
+        assert self.entry is not None
         self.callbacks["paused"](self.entry.id, self.get_timing())
 
         logger.debug("Paused")
 
     @safe
-    def handle_unpause(self, event):
+    def handle_unpause(self, event: dict) -> None:
         """Callback called when unpaused.
 
         If the player is skipping a song, do not handle this event.
 
         Args:
-            event (dict): Mpv event.
+            event: Mpv event.
         """
         logger.debug("Unpause callback called")
 
         if self.player_data["skip"]:
             return
 
+        assert self.entry is not None
         self.callbacks["resumed"](self.entry.id, self.get_timing())
 
         logger.debug("Resumed play")
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
     """Class to manipulate newer mpv versions (>= 0.33.0).
 
@@ -659,41 +667,9 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
     automatically on exit.
 
     Any exception in callbacks make the application to crash.
-
-    Args:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        config (dict): Dictionary of configuration.
-        tempdir (pathlib.Path): Path of the temporary directory.
-
-    Attributes:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        player_name (str): Name of mpv.
-        fullscreen (bool): If `True`, mpv will be fullscreen.
-        kara_folder_path (pathlib.Path): Path to the karaoke folder.
-        playlist_entry (dict): Playlist entyr object.
-        callbacks (dict): High level callbacks associated with the media
-            player.
-        warn_long_exit (bool): If `True`, display a warning message if the media
-            player takes too long to stop.
-        durations (dict of int): Duration of the different screens in seconds.
-        text_paths (dict of pathlib.Path): Path of the different text screens.
-        text_generator (dakara_player.text_generator.TextGenerator): Text
-            generator instance.
-        background_loader
-        (dakara_player.background_loader.BackgroundLoader): Background
-            loader instance.
-        player (mpv.MPV): Instance of mpv.
-        player_data (dict): Extra data of the player. This attribute is not
-            used by the post 0.33.0 methods.
     """
 
-    def is_playing(self):
+    def is_playing(self) -> bool:
         """Query if mpv is playing something.
 
         Returns:
@@ -706,15 +682,15 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         current_entries = [e for e in self.player.playlist if e.get("playing")]
         return bool(len(current_entries))
 
-    def was_playing_this(self, what, id):
+    def was_playing_this(self, what: str, id: int) -> bool:
         """Query if mpv was playing the requested internal playlist ID.
 
         Args:
-            what (str): Type of the track.
-            id (int): ID of the track in mpv internal playlist.
+            what: Type of the track.
+            id: ID of the track in mpv internal playlist.
 
         Returns:
-            bool: `True` if mpv was playing the requested track.
+            `True` if mpv was playing the requested track.
 
         Raises:
             AssertError: If zero or more than one entries correspond to the
@@ -728,16 +704,18 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         return self.is_playing_this(what, entries[0]["filename"])
 
-    def is_playing_this(self, what, current_media_path=None):
+    def is_playing_this(
+        self, what: str, current_media_path: Path | None = None
+    ) -> bool:
         """Query if mpv is playing the requested media type.
 
         Args:
-            what (str): Tell if mpv current track is of the requested type, but
-                not if it is actually playing it (it can be in pause).
-            current_media_path (pathlib.Path): Optional current media path.
+            what: Tell if mpv current track is of the requested type, but not
+                if it is actually playing it (it can be in pause).
+            current_media_path: Optional current media path.
 
         Returns:
-            bool: `True` if mpv is playing the requested type.
+            `True` if mpv is playing the requested type.
         """
         media_raw = current_media_path or self.player.path
 
@@ -747,6 +725,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         media_path = Path(media_raw)
 
         if what == "idle":
+            assert self.idle_item is not None
             return media_path == self.idle_item.path
 
         # if no playlist entry is set
@@ -756,7 +735,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         return media_path == self.entry.items[what].path
 
     @safe
-    def handle_end_file(self, event):
+    def handle_end_file(self, event: dict) -> None:
         """Callback called when a media ends.
 
         This happens when:
@@ -766,7 +745,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
             - A song ends because it has been skipped, this case is ignored.
 
         Args:
-            event (dict): Mpv event.
+            event: Mpv event.
 
         Raises:
             InvalidStateError: If the context of call of this callback is
@@ -785,6 +764,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         # the transition screen has finished, request to play the song itself
         if self.was_playing_this("transition", id):
+            assert self.entry is not None
             logger.debug("Finished playing transition for '%s'", self.entry.title)
             self.play("song")
 
@@ -792,6 +772,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
         # the song has finished, so clean memory and call the according callback
         if self.was_playing_this("song", id):
+            assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
             self.callbacks["finished"](playlist_entry_id)
@@ -802,6 +783,7 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
         raise InvalidStateError("End file on an undeterminated state")
 
 
+@dataclass(kw_only=True)
 class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
     """Class to manipulate newer mpv versions (>= 0.34.0).
 
@@ -809,41 +791,9 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
     automatically on exit.
 
     Any exception in callbacks make the application to crash.
-
-    Args:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        config (dict): Dictionary of configuration.
-        tempdir (pathlib.Path): Path of the temporary directory.
-
-    Attributes:
-        stop (threading.Event): Stop event that notify to stop the entire
-            program when set.
-        errors (queue.Queue): Error queue to communicate the exception to the
-            main thread.
-        player_name (str): Name of mpv.
-        fullscreen (bool): If `True`, mpv will be fullscreen.
-        kara_folder_path (pathlib.Path): Path to the karaoke folder.
-        playlist_entry (dict): Playlist entyr object.
-        callbacks (dict): High level callbacks associated with the media
-            player.
-        warn_long_exit (bool): If `True`, display a warning message if the media
-            player takes too long to stop.
-        durations (dict of int): Duration of the different screens in seconds.
-        text_paths (dict of pathlib.Path): Path of the different text screens.
-        text_generator (dakara_player.text_generator.TextGenerator): Text
-            generator instance.
-        background_loader
-        (dakara_player.background_loader.BackgroundLoader): Background
-            loader instance.
-        player (mpv.MPV): Instance of mpv.
-        player_data (dict): Extra data of the player. Used to store if the
-            player is initializing.
     """
 
-    def set_mpv_default_callbacks(self):
+    def set_mpv_default_callbacks(self) -> None:
         """Set mpv default callbacks.
 
         Some callbacks are binded to a property change, but mpv will call them
@@ -859,30 +809,30 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         self.player.bind_event("end-file", self.handle_end_file)
         self.player.bind_event("start-file", self.handle_start_file)
 
-    def is_initializing(self):
+    def is_initializing(self) -> bool:
         """Tell if mpv is initializing.
 
         This function is used to prevent execution of property observer
         callbacks just after their binding.
 
         Returns:
-            bool: `True` if initializing.
+            `True` if initializing.
         """
         return self.player_data.get("initializing", False)
 
-    def load_player(self):
+    def load_player(self) -> None:
         super().load_player()
 
         # ensure initialization is done
         self.player_data["initializing"] = False
 
     @safe
-    def handle_pause(self, name, paused):
+    def handle_pause(self, name: str, paused: bool) -> None:
         """Callback called when paused or unpaused.
 
         Args:
-            name (str): Name of the property that changed. Should be `"pause"`.
-            paused (bool): `True` if paused, `False` otherwise.
+            name: Name of the property that changed. Should be `"pause"`.
+            paused: `True` if paused, `False` otherwise.
         """
         assert name == "pause"
 
@@ -896,6 +846,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
 
         if paused:
             # call paused callback
+            assert self.entry is not None
             self.callbacks["paused"](self.entry.id, self.get_timing())
 
             logger.debug("Paused")
@@ -905,6 +856,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         if self.player_data["skip"]:
             return
 
+        assert self.entry is not None
         self.callbacks["resumed"](self.entry.id, self.get_timing())
 
         logger.debug("Resumed play")
@@ -916,11 +868,10 @@ def get_transition_data(
     """Create transition data for Mpv.
 
     Args:
-        transition (MediaPlayerItemTransition): Transition item that contains
-            all data.
+        Transition item that contains all data.
 
     Returns:
-        dict: Mpv data for the transition.
+        Mpv data for the transition.
     """
     return {
         "play": str(transition.path),
@@ -935,10 +886,10 @@ def get_song_data(
     """Create song data for Mpv.
 
     Args:
-        song (MediaPlayerItemSong): Song item that contains all data.
+        Song item that contains all data.
 
     Returns:
-        dict: Mpv data for the song.
+        Mpv data for the song.
     """
     data: dict[str, str | list[str] | int] = {
         "play": str(song.path),
@@ -970,10 +921,10 @@ def get_idle_data(
     """Create idle data for Mpv.
 
     Args:
-        idle (MediaPlayerItemIdle): Idle item that contains all data.
+        idle: Idle item that contains all data.
 
     Returns:
-        dict: Mpv data for idle screen.
+        Mpv data for idle screen.
     """
     return {
         "play": str(idle.path),

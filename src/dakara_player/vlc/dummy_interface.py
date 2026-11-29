@@ -3,7 +3,7 @@ installed."""
 
 from dataclasses import InitVar, dataclass, field
 from enum import IntEnum
-from typing import ByteString, Callable
+from typing import Callable
 from warnings import warn
 
 from dakara_base.exceptions import DakaraError
@@ -21,7 +21,7 @@ def display_module_warning() -> None:
     )
 
 
-def libvlc_get_version() -> ByteString:
+def libvlc_get_version() -> bytes:
     return "0.0.0 Dummy".encode("utf-8")
 
 
@@ -98,24 +98,18 @@ class Media:
 
 
 class Meta:
-    _enum_names_ = {0: "", 1: "", 2: ""}
+    _enum_names_: dict[int, str] = {0: "", 1: "", 2: ""}
 
 
 @dataclass
 class Instance:
-    parameter_0: InitVar[str | None] = None
-    parameter_1: InitVar[str | None] = None
-    parameter_2: InitVar[str | None] = None
-    parameter_3: InitVar[str | None] = None
-    parameters: list[str] = field(init=False)
-
-    def __post_init__(self, parameter_0, parameter_1, parameter_2, parameter_3):
-        self.parameters = [parameter_0, parameter_1, parameter_2, parameter_3]
+    parameters: list[str] | None = None
 
     def media_player_new(self) -> "MediaPlayer":
         return MediaPlayer()
 
 
+@dataclass
 class MediaPlayer:
     media: Media | None = None
 

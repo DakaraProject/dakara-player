@@ -1,7 +1,8 @@
 """Manage the user resource directory and files."""
 
 import logging
-from importlib.resources import files
+from importlib.resources import as_file, files
+from pathlib import Path
 from shutil import copy
 
 from dakara_base.directory import directories
@@ -10,13 +11,13 @@ from dakara_base.utils import strtobool
 logger = logging.getLogger(__name__)
 
 
-def copy_resource(package, destination, force):
+def copy_resource(package: str, destination: Path, force: bool) -> None:
     """Copy the content of one resource directory.
 
     Args:
-        package (str): Package of resources to copy.
-        destination (pathlib.Path): Directory where to copy the resource.
-        force (bool): If the destination exists and this flag is set to `True`,
+        package: Package of resources to copy.
+        destination: Directory where to copy the resource.
+        force: If the destination exists and this flag is set to `True`,
             overwrite the destination.
     """
     if not force and destination.exists():
@@ -33,19 +34,20 @@ def copy_resource(package, destination, force):
     destination.mkdir(parents=True, exist_ok=True)
 
     for resource in files(package).iterdir():
-        # ignore Python files
-        if resource.name.startswith("__"):
-            continue
+        with as_file(resource) as file:
+            # ignore Python files
+            if file.name.startswith("__"):
+                continue
 
-        copy(resource, destination)
+            copy(file, destination)
 
 
-def create_resource_files(force=False):
+def create_resource_files(force: bool = False) -> None:
     """Copy the resource files to user directory.
 
     Args:
-        force (bool): If the user directory already contains the resource
-            directories and this flag is set, overwrite the directories.
+        force: If the user directory already contains the resource directories
+            and this flag is set, overwrite the directories.
     """
     user_directory = directories.user_data_path
     user_directory.mkdir(parents=True, exist_ok=True)

@@ -2,15 +2,24 @@
 
 import json
 import logging
+from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
+from typing import Sequence
 
 from dakara_base.exceptions import DakaraError
-from jinja2 import ChoiceLoader, Environment, FileSystemLoader, PackageLoader
+from jinja2 import (
+    BaseLoader,
+    ChoiceLoader,
+    Environment,
+    FileSystemLoader,
+    PackageLoader,
+)
 
 from dakara_player.filters import filter_duration_hhmm, filter_duration_ss
 
 ICON_MAP_FILE = "line-awesome.json"
+"""Name of the icon map file."""
 
 LINK_TYPE_NAMES = {
     "OP": "Opening",
@@ -18,10 +27,12 @@ LINK_TYPE_NAMES = {
     "IN": "Insert song",
     "IS": "Image song",
 }
+"""Mapping between link type short and long versions."""
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass
 class TextGenerator:
     """Generator for text screens.
 
@@ -29,19 +40,30 @@ class TextGenerator:
     uses Jinja under the hood, and can use templates from a custom directory,
     or from a fallback package.
 
-    Example of use:
+    By instance, let's say you have the following directory structure:
+
+    - `dakara_player.resources.templates` (package)
+        - `idle.ass`
+        - `transition.ass`
+    - `/directory/custom`
+        - `transition.ass`
+
+    and you use the following configuration:
 
     >>> from pathlib import Path
     >>> generator = TextGenerator(
-    ...     package="package",
-    ...     directory=Path("directory"),
+    ...     package="dakara_player.resources.templates",
+    ...     directory=Path("/directory/custom"),
     ...     filenames={
     ...         "idle": "idle.ass",
     ...         "transition": "transition.ass",
     ...     },
-    ... )
-    >>> generator.load()
-    >>> idle_screen_content = generator.get_text(
+    ... )  # doctest: +SKIP
+
+    you will have the following result:
+
+    >>> generator.load()  # doctest: +SKIP
+    >>> generator.get_text(
     ...     "idle",
     ...     {
     ...         "notes": [
@@ -49,35 +71,28 @@ class TextGenerator:
     ...             "line2",
     ...         ],
     ...     },
-    ... )
-
-    Args:
-        package (str): Package checked for text templates by default.
-        directory (pathlib.Path): Custom directory checked for text templates.
-        filenames (dict): Dictionary of text templates filenames. The key is the
-            template name, the value the template file name.
-
-    Attributes:
-        package (str): Package checked for text templates by default.
-        directory (pathlib.Path): Custom directory checked for text templates.
-        filenames (dict): Dictionary of text templates filenames. The key is the
-            template name, the value the template file name.
-        environment (jinja2.Environment): Environment for Jinja2.
-        icon_map (dict): Map of icons. Keys are icon name, values are icon character.
+    ... )  # doctest: +SKIP
+    '<content of ASS file>'
     """
 
-    def __init__(self, package, directory=None, filenames=None):
-        self.package = package
-        self.directory = directory or Path()
-        self.filenames = filenames or {}
+    package: str
+    """Package checked for text templates by default."""
 
-        # Jinja2 elements
-        self.environment = None
+    directory: Path = field(default_factory=Path)
+    """Custom directory checked for text templates."""
 
-        # icon map
-        self.icon_map = {}
+    filenames: dict = field(default_factory=dict)
+    """Dictionary of text templates filenames. The key is the template name,
+    the value the template file name.
+    """
 
-    def load(self):
+    environment: Environment | None = field(init=False, default=None)
+    """Environment for Jinja2."""
+
+    icon_map: dict[str, str] = field(init=False, default_factory=dict)
+    """Map of icons. Keys are icon name, values are icon character."""
+
+    def load(self) -> None:
         """Load the different parts of the class.
 
         Here are the actions with side effect.
@@ -88,12 +103,12 @@ class TextGenerator:
         # load templates
         self.load_templates()
 
-    def load_icon_map(self):
+    def load_icon_map(self) -> None:
         """Load the icon map."""
         with as_file(files("dakara_player.resources").joinpath(ICON_MAP_FILE)) as file:
             self.icon_map = json.loads(file.read_text())
 
-    def load_templates(self):
+    def load_templates(self) -> None:
         """Set up Jinja environment."""
         logger.debug("Loading text templates")
 
@@ -120,20 +135,22 @@ class TextGenerator:
         for name, file_name in self.filenames.items():
             self.check_template(name, file_name)
 
-    def get_environment_loaders(self):
+    def get_environment_loaders(self) -> Sequence[BaseLoader]:
         """Return the different loaders used by Jinja.
 
         Returns:
             list: List of the different loaders.
         """
+        assert self.environment is not None
+        assert type(self.environment.loader) is ChoiceLoader
         return self.environment.loader.loaders
 
-    def check_template(self, template_name, file_name):
+    def check_template(self, template_name: str, file_name: str) -> None:
         """Check if a template is accessible either custom or default.
 
         Args:
-            template_name (str): Name of the text template.
-            file_name (str): Name of the text template file.
+            template_name: Name of the text template.
+            file_name: Name of the text template file.
 
         Raises:
             TemplateNotFoundError: If the template can neither be found on
@@ -157,14 +174,14 @@ class TextGenerator:
             f"No {template_name} text template file found for '{file_name}'"
         )
 
-    def convert_icon(self, name):
+    def convert_icon(self, name: str) -> str:
         """Convert the name of an icon to its code.
 
         Args:
-            name (str): Name of the icon.
+            name: Name of the icon.
 
         Returns:
-            str: Corresponding character.
+            Corresponding character.
         """
         if name is None:
             return ""
@@ -172,42 +189,43 @@ class TextGenerator:
         return chr(int(self.icon_map.get(name, "0020"), 16))
 
     @staticmethod
-    def convert_link_type_name(link_type):
+    def convert_link_type_name(link_type: str) -> str:
         """Convert the short name of a link type to its long name.
 
         Args:
-            link_type (str): Short name of the link type.
+            link_type: Short name of the link type.
 
         Returns:
-            str: Long name of the link type.
+            Long name of the link type.
         """
         return LINK_TYPE_NAMES[link_type]
 
-    def get_text(self, template_name, data):
+    def get_text(self, template_name: str, data: dict) -> str:
         """Generate the text for the desired template.
 
         Args:
-            template_name (str): Name of the text template.
-            data (dict): Values to pass to the template.
+            template_name: Name of the text template.
+            data: Values to pass to the template.
 
         Returns:
-            str: Generated text from the template with provided values.
+            Generated text from the template with provided values.
         """
+        assert self.environment is not None
         return self.environment.get_template(self.filenames[template_name]).render(
             **data
         )
 
 
-def separate_package_last_directory(package):
+def separate_package_last_directory(package: str) -> tuple[str, str]:
     """Separate last directory from package.
 
     Args:
-        package (str): Package.
+        package: Package.
 
     Returns:
-        tuple:
-            str: Package without last directory.
-            str: Last directory.
+        A tuple containing:
+        - Package without last directory.
+        - Last directory.
     """
     *package_list, package_directory = package.split(".")
     return ".".join(package_list), package_directory

@@ -1,12 +1,11 @@
-def filter_duration_hhmm(duration):
+def filter_duration_hhmm(duration: int | None) -> str:
     """Format a duration as hours and minutes.
 
     Args:
-        duration (int): Duration in seconds.
+        duration: Duration in seconds.
 
     Returns:
-        str: Formatted duration, either:
-
+        Formatted duration, either:
         - `H:MM` if the duration exceeds one hour;
         - `M` otherwise.
     """
@@ -26,14 +25,14 @@ def filter_duration_hhmm(duration):
     return f"{minutes:d}"
 
 
-def filter_duration_ss(duration):
+def filter_duration_ss(duration: int | None) -> str:
     """Format a duration as seconds.
 
     Args:
-        duration (int): Duration in seconds.
+        duration: Duration in seconds.
 
     Returns:
-        str: Formatted duration, as `:SS`.
+        Formatted duration, as `:SS`.
     """
     if duration is None:
         return ""

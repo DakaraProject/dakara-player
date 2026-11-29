@@ -223,7 +223,9 @@ class MediaPlayerMpvModelTestCase(TestCase):
             )
 
             return (
-                self.mpv_player_class(Event(), Queue(), config, Path("temp")),
+                self.mpv_player_class(
+                    Event(), Queue(), config=config, tempdir=Path("temp")
+                ),
                 (
                     mocked_instance_class.return_value,
                     mocked_background_loader_class.return_value,
@@ -275,7 +277,7 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         with self.assertRaisesRegex(
             MediaPlayerNotAvailableError, "mpv is not available"
         ):
-            MediaPlayerMpvOld(Event(), Queue(), {}, Path("temp"))
+            MediaPlayerMpvOld(Event(), Queue(), config={}, tempdir=Path("temp"))
 
     @patch.object(MediaPlayerMpvOld, "is_playing_this")
     def test_get_timing(self, mocked_is_playing_this):

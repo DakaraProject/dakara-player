@@ -2,29 +2,35 @@
 
 import logging
 from contextlib import ExitStack
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Callable
 
+from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
 from dakara_base.safe_workers import Runner, WorkerSafeThread
 
 from dakara_player.font import get_font_loader_class
 from dakara_player.manager import DakaraManager
+from dakara_player.media_player.base import MediaPlayer
 from dakara_player.media_player.mpv import MediaPlayerMpv
 from dakara_player.media_player.vlc import MediaPlayerVlc
 from dakara_player.version import check_version
 from dakara_player.web_client import HTTPClientDakara, WebSocketClientDakara
 
-FontLoader = get_font_loader_class()
-
-MEDIA_PLAYER_CLASSES = {
+MEDIA_PLAYER_CLASSES: dict[str, Callable[..., MediaPlayer]] = {
     "mpv": MediaPlayerMpv.from_version,
     "vlc": MediaPlayerVlc,
 }
+"""List of media player classes."""
+
+FontLoader = get_font_loader_class()
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(kw_only=True)
 class DakaraPlayer(Runner):
     """Class associated with the main thread.
 
@@ -32,30 +38,31 @@ class DakaraPlayer(Runner):
     user Ctrl+C to be fired.
     """
 
-    def init_runner(self, config):
+    config: Config | dict
+    """Dakara player configuration."""
+
+    def init_runner(self) -> None:
         """Initialization.
 
         Creates the worker stop event.
 
         Args:
-            config (dict): Configuration for the program.
+            config: Configuration for the program.
         """
-        # store arguments
-        self.config = config
-
         # inform the user
         logger.debug("Started main")
 
-    def load(self):
+    def load(self) -> None:
         """Execute side-effect actions."""
         # check version
         check_version()
 
-    def run(self):
+    def run(self) -> None:
         """Launch the worker and wait for the end."""
-        self.run_safe(DakaraWorker, self.config)
+        self.run_safe(DakaraWorker, config=self.config)
 
 
+@dataclass(kw_only=True)
 class DakaraWorker(WorkerSafeThread):
     """Class associated with the worker thread.
 
@@ -63,31 +70,31 @@ class DakaraWorker(WorkerSafeThread):
     the main thread and waits for the end.
     """
 
-    def init_worker(self, config):
+    config: Config | dict
+    """Dakara player configuration."""
+
+    def init_worker(self) -> None:
         """Initialization.
 
         Load the config and set the logger loglevel.
 
         Args:
-            config (dict): Configuration for the program.
+            config: Configuration for the program.
         """
-        self.config = config
-
         # set thread
-        self.thread = self.create_thread(target=self.run)
+        self.set_thread(target=self.run)
 
         # inform the user
         logger.debug("Starting Dakara worker")
 
-    def get_media_player_class(self):
+    def get_media_player_class(self) -> Callable[..., MediaPlayer]:
         """Get the class of the requested media player.
 
         Fallback to VLC if none was provided in config. If the requested media
         player is not known, raise an error.
 
         Returns:
-            dakara_player.media_player.base.MediaPlayer: Specialized class of
-            the media player.
+            Specialized class of the media player.
         """
         media_player_name = self.config["player"].get("player_name", "vlc")
 
@@ -99,7 +106,7 @@ class DakaraWorker(WorkerSafeThread):
                 "No media player for '{}'".format(media_player_name)
             ) from error
 
-    def run(self):
+    def run(self) -> None:
         """Worker main method.
 
         It sets up the different workers and uses them as context managers,
@@ -108,12 +115,12 @@ class DakaraWorker(WorkerSafeThread):
 
         Then it starts the polling thread and waits for the end.
 
-        When `run` is called, the end can come for several reasons:
+        When `run` is called, it can end for several reasons:
 
-        * the main thread (who calls the worker thread) has caught a Ctrl+C
-          from the user;
+        * the main thread (who calls the worker thread) has caught a
+            <kdb>Ctrl</kdb>+<kdb>C</kdb> from the user;
         * an exception has been raised within the `run` method (directly in
-          the worker thread);
+            the worker thread);
         * an exception has been raised within the polling thread.
         """
         # get the different workers as context managers
@@ -137,8 +144,8 @@ class DakaraWorker(WorkerSafeThread):
                 self.get_media_player_class()(
                     self.stop,
                     self.errors,
-                    self.config["player"],
-                    tempdir,
+                    config=self.config["player"],
+                    tempdir=tempdir,
                 )
             )
             media_player.load()
@@ -168,6 +175,7 @@ class DakaraWorker(WorkerSafeThread):
             )
 
             # start the worker timer
+            assert websocket_client.timer is not None
             websocket_client.timer.start()
 
             # wait for stop event
