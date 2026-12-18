@@ -6,7 +6,7 @@ import platform
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Type
+from typing import Callable, ClassVar, Type
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -67,7 +67,7 @@ class MediaPlayerVlc(MediaPlayer):
     Any exception in callbacks make the application to crash.
     """
 
-    player_name = "VLC"
+    player_name: ClassVar[str] = "VLC"
     """Name of VLC."""
 
     media_parameters: list[str] = field(init=False)

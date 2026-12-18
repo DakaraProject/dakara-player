@@ -6,7 +6,7 @@ from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
-from typing import Any, Type
+from typing import Any, ClassVar, Type
 
 import python_mpv_jsonipc as mpv
 from dakara_base.config import Config
@@ -53,7 +53,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
     with the static method `from_version`.
     """
 
-    player_name = "mpv"
+    player_name: ClassVar[str] = "mpv"
     """Name of the media player."""
 
     @staticmethod
@@ -355,13 +355,13 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 return
 
             assert self.idle_item is not None
-            data = get_idle_data(self.idle_item)  # type: ignore
+            data = get_idle_data(self.idle_item)
 
         elif what == "transition":
             assert self.entry is not None
             item = self.entry.items["transition"]
             assert type(item) is MediaPlayerItemTransition
-            data = get_transition_data(item)  # type: ignore
+            data = get_transition_data(item)
 
         elif what == "song":
             assert self.entry is not None
@@ -864,7 +864,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
 
 def get_transition_data(
     transition: MediaPlayerItemTransition,
-) -> dict[str, str | list[str]]:
+) -> dict[str, str | list[str] | int]:
     """Create transition data for Mpv.
 
     Args:
@@ -917,7 +917,7 @@ def get_song_data(
 
 def get_idle_data(
     idle: MediaPlayerItemIdle,
-) -> dict[str, str | list[str]]:
+) -> dict[str, str | list[str] | int]:
     """Create idle data for Mpv.
 
     Args:
