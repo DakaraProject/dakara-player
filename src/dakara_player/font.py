@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
 from shutil import copy
-from typing import ClassVar, Iterator, Self, Type
+from typing import Any, ClassVar, Iterator, Self, Type
 
 from dakara_base.exceptions import DakaraError
 
@@ -65,7 +65,7 @@ class FontLoader(ABC):
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *args, **kwargs):
+    def __exit__(self, *args: Any, **kwargs: Any) -> None:
         self.unload()
 
     def get_font_name_list(self) -> list[str]:

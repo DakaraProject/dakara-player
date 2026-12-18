@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from dakara_player.font import FontLoader
 from dakara_player.media_player.base import MediaPlayer
+from dakara_player.server_types import PlaylistEntry
 from dakara_player.web_client import HTTPClientDakara, WebSocketClientDakara
 
 logger = logging.getLogger("dakara_manager")
@@ -30,7 +31,7 @@ class DakaraManager:
     client_websocket: WebSocketClientDakara
     """Client for the Dakara server for the Websocket protocol."""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         # set player callbacks
         self.media_player.set_callback(
             "started_transition", self.handle_started_transition
@@ -117,7 +118,7 @@ class DakaraManager:
         """
         self.client_http.put_status_update_timing(playlist_entry_id, timing)
 
-    def play_playlist_entry(self, playlist_entry: dict) -> None:
+    def play_playlist_entry(self, playlist_entry: PlaylistEntry) -> None:
         """Play the requested playlist entry.
 
         Args:

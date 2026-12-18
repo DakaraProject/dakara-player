@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from dakara_base.exceptions import DakaraError
 from jinja2 import (
@@ -81,7 +81,7 @@ class TextGenerator:
     directory: Path = field(default_factory=Path)
     """Custom directory checked for text templates."""
 
-    filenames: dict = field(default_factory=dict)
+    filenames: dict[str, str] = field(default_factory=dict)
     """Dictionary of text templates filenames. The key is the template name,
     the value the template file name.
     """
@@ -200,7 +200,7 @@ class TextGenerator:
         """
         return LINK_TYPE_NAMES[link_type]
 
-    def get_text(self, template_name: str, data: dict) -> str:
+    def get_text(self, template_name: str, data: dict[str, Any]) -> str:
         """Generate the text for the desired template.
 
         Args:

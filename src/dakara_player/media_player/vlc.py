@@ -6,7 +6,7 @@ import platform
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, ClassVar, Type
+from typing import Any, Callable, ClassVar, Type
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -32,7 +32,7 @@ if is_vlc_available():
 else:
     from dakara_player.vlc import dummy_interface as vlc  # type: ignore
 
-    vlc.display_module_warning()  # type: ignore
+    vlc.display_module_warning()
 
 
 METADATA_KEYS_COUNT = len(vlc.Meta.__dict__["_enum_names_"])
@@ -99,7 +99,7 @@ class MediaPlayerVlc(MediaPlayer):
         """
         return is_vlc_available()
 
-    def init_player(self, config: Config | dict, tempdir: Path):
+    def init_player(self, config: Config | dict[str, Any], tempdir: Path) -> None:
         """Initialize the objects of VLC.
 
         Actions performed in this method should not have any side effects
@@ -260,7 +260,9 @@ class MediaPlayerVlc(MediaPlayer):
         ):
             return False
 
-        return get_metadata(media)["type"] == what
+        metadata = get_metadata(media)["type"]
+        assert isinstance(metadata, str)
+        return metadata == what
 
     def play(self, what: str) -> None:
         """Request VLC to play something.
@@ -596,7 +598,7 @@ class MediaPlayerVlc(MediaPlayer):
         )
 
 
-def set_metadata(media: vlc.Media, metadata: dict) -> int:
+def set_metadata(media: vlc.Media, metadata: dict[str, Any]) -> int:
     """Set metadata to media.
 
     Take the first free metadata slot to store value, or the first metadata
@@ -629,7 +631,7 @@ def set_metadata(media: vlc.Media, metadata: dict) -> int:
     raise ValueError("This media has no spare metadata to use")
 
 
-def get_metadata(media: vlc.Media) -> dict:
+def get_metadata(media: vlc.Media) -> dict[str, Any]:
     """Get metadata from media.
 
     Take the first non free metadata slot that contains a valid JSON value with
@@ -655,6 +657,7 @@ def get_metadata(media: vlc.Media) -> dict:
         # try to convert the content of the slot
         try:
             value = json.loads(meta)
+            assert isinstance(value, dict)
             value.pop(METADATA_MARKER_KEY)
             return value
 
@@ -664,7 +667,7 @@ def get_metadata(media: vlc.Media) -> dict:
     raise ValueError("This media has no set metadata")
 
 
-def update_metadata(media: vlc.Media, metadata: dict) -> int:
+def update_metadata(media: vlc.Media, metadata: dict[str, Any]) -> int:
     """Update existing metadata in media.
 
     Will find the first metadata slot already written by a previous

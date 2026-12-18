@@ -62,10 +62,16 @@ class Media:
     parameter_1: InitVar[str | None] = None
     parameter_2: InitVar[str | None] = None
     parameter_3: InitVar[str | None] = None
-    parameters: list[str] = field(init=False)
+    parameters: list[str | None] = field(init=False)
     meta: list[str | None] = field(init=False)
 
-    def __post_init__(self, parameter_0, parameter_1, parameter_2, parameter_3):
+    def __post_init__(
+        self,
+        parameter_0: str | None,
+        parameter_1: str | None,
+        parameter_2: str | None,
+        parameter_3: str | None,
+    ) -> None:
         self.parameters = [parameter_0, parameter_1, parameter_2, parameter_3]
         self.meta = ["media", None, None]
 
@@ -154,7 +160,7 @@ class MediaPlayer:
 class EventManager:
     events: dict[EventType, Callable] = field(init=False, default_factory=dict)
 
-    def event_attach(self, event: EventType, callback: Callable):
+    def event_attach(self, event: EventType, callback: Callable) -> None:
         self.events[event] = callback
 
 

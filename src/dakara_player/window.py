@@ -4,7 +4,7 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from threading import Event, Thread
-from typing import ClassVar, Self, Type
+from typing import Any, ClassVar, Self, Type
 
 try:
     import tkinter
@@ -58,7 +58,7 @@ class BaseWindowManager(ABC):
         self.open()
         return self
 
-    def __exit__(self, *args, **kwargs) -> None:
+    def __exit__(self, *args: Any, **kwargs: Any) -> None:
         self.close()
 
     @abstractmethod
@@ -161,11 +161,11 @@ class TkWindowManager(BaseWindowManager):
         """
         return tkinter is not None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         super().__post_init__()
         self.window_thread = Thread(target=self.create_window)
 
-    def create_window(self):
+    def create_window(self) -> None:
         """Create the window.
 
         Must be called in its own thread.
@@ -174,16 +174,23 @@ class TkWindowManager(BaseWindowManager):
         class TkWindow(tkinter.Tk):
             """Custom Tk window."""
 
-            def __init__(self, stop, title, fullscreen, *args, **kwargs):
+            def __init__(
+                self,
+                stop: Event,
+                title: str,
+                fullscreen: bool,
+                *args: Any,
+                **kwargs: Any,
+            ) -> None:
                 super().__init__(*args, **kwargs)
-                self.stop = stop
+                self.stop: Event = stop
                 self.title(title)
                 self.configure(width=1024, height=576, bg="black", cursor="none")
                 self.resizable(True, True)
                 self.attributes("-fullscreen", fullscreen)
                 self.after(TkWindowManager.ACTUALIZE_INTERVAL, self.actualize)
 
-            def actualize(self):
+            def actualize(self) -> None:
                 """Check if the window has to be closed periodically."""
                 if self.stop.is_set():
                     self.destroy()

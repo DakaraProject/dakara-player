@@ -5,7 +5,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Callable
+from typing import Any, Callable
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -38,7 +38,7 @@ class DakaraPlayer(Runner):
     user Ctrl+C to be fired.
     """
 
-    config: Config | dict
+    config: Config | dict[str, Any]
     """Dakara player configuration."""
 
     def init_runner(self) -> None:
@@ -70,7 +70,7 @@ class DakaraWorker(WorkerSafeThread):
     the main thread and waits for the end.
     """
 
-    config: Config | dict
+    config: Config | dict[str, Any]
     """Dakara player configuration."""
 
     def init_worker(self) -> None:

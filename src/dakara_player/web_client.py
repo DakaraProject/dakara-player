@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from dakara_base.http_client import HTTPClient, authenticated
 from dakara_base.utils import truncate_message
@@ -283,7 +284,7 @@ class WebSocketClientDakara(WebSocketClient):
         """Callback when the connection is lost."""
         self.callbacks["connection_lost"]()
 
-    def receive_idle(self, content: dict) -> None:
+    def receive_idle(self, content: dict[str, Any]) -> None:
         """Receive idle order.
 
         Args:
@@ -292,7 +293,7 @@ class WebSocketClientDakara(WebSocketClient):
         logger.debug("Received idle order")
         self.callbacks["idle"]()
 
-    def receive_playlist_entry(self, content: dict) -> None:
+    def receive_playlist_entry(self, content: dict[str, str | int]) -> None:
         """Receive new playlist entry.
 
         Args:
@@ -301,7 +302,7 @@ class WebSocketClientDakara(WebSocketClient):
         logger.debug("Received new playlist entry %i order", content["id"])
         self.callbacks["playlist_entry"](content)
 
-    def receive_command(self, content: dict) -> None:
+    def receive_command(self, content: dict[str, str]) -> None:
         """Receive a command.
 
         Args:

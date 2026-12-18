@@ -15,6 +15,7 @@ from dakara_base.safe_workers import Worker
 from packaging.version import Version
 
 from dakara_player.background import BackgroundLoader
+from dakara_player.server_types import PlaylistEntry
 from dakara_player.text import TextGenerator
 from dakara_player.version import __version__
 
@@ -56,7 +57,7 @@ class MediaPlayer(Worker, ABC):
     player_name: ClassVar[str | None] = None
     """Name of the media player."""
 
-    config: Config | dict
+    config: Config | dict[str, Any]
     """Player configuration."""
 
     tempdir: Path
@@ -174,7 +175,7 @@ class MediaPlayer(Worker, ABC):
         # call specialized constructor
         self.init_player(self.config, self.tempdir)
 
-    def init_player(self, config: Config | dict, tempdir: Path) -> None:
+    def init_player(self, config: Config | dict[str, Any], tempdir: Path) -> None:
         """Initialize the objects of the specific media player.
 
         Actions performed in this method should not have any side effects
@@ -373,7 +374,9 @@ class MediaPlayer(Worker, ABC):
         """
         raise NotImplementedError
 
-    def set_playlist_entry(self, playlist_entry: dict, autoplay: bool = True) -> None:
+    def set_playlist_entry(
+        self, playlist_entry: PlaylistEntry, autoplay: bool = True
+    ) -> None:
         """Prepare playlist entry base data to be played.
 
         Prepare all media objects, subtitles, etc. for being played, for the
@@ -406,7 +409,7 @@ class MediaPlayer(Worker, ABC):
         if autoplay:
             self.play("transition")
 
-    def set_playlist_entry_player(self, playlist_entry: dict) -> None:
+    def set_playlist_entry_player(self, playlist_entry: PlaylistEntry) -> None:
         """Prepare player for new playlist entry.
 
         Args:
@@ -453,7 +456,7 @@ class MediaPlayer(Worker, ABC):
         self.set_callback("error", lambda playlist_entry_id, message: None)
         self.set_callback("updated_timing", lambda playlist_entry_id, timing: None)
 
-    def exit_worker(self, *args, **kwargs) -> None:
+    def exit_worker(self, *args: Any, **kwargs: Any) -> None:
         """Exit the worker.
 
         If `warn_long_exit` was `True` during initialization, send a warning
@@ -479,7 +482,7 @@ class MediaPlayer(Worker, ABC):
         """Notify the user that the player takes too long to stop."""
         logger.warning("{} takes too long to stop".format(cls.player_name))
 
-    def generate_text(self, what: str, **kwargs) -> Path:
+    def generate_text(self, what: str, **kwargs: Any) -> Path:
         """Generate text screens for the requested action.
 
         Args:
@@ -534,9 +537,9 @@ def on_playing_this(what_list: list[str], default_return: Any = None) -> Callabl
             `None`.
     """
 
-    def decorator(function):
+    def decorator(function: Callable) -> Callable:
         @wraps(function)
-        def wrap(self, *args, **kwargs):
+        def wrap(self: Any, *args: Any, **kwargs: Any) -> Any:
             for what in what_list:
                 if self.is_playing_this(what):
                     break
@@ -596,7 +599,7 @@ class MediaPlayerEntry:
     kara_folder_path: Path
     """Absolute path to the karaoke directory."""
 
-    playlist_entry: dict
+    playlist_entry: PlaylistEntry
     """Playlist entry as received from the server."""
 
     items: dict[str, MediaPlayerItem] = field(init=False, default_factory=dict)
