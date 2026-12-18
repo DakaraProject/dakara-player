@@ -85,7 +85,7 @@ class MediaPlayerVlc(MediaPlayer):
     event_manager: vlc.EventManager = field(init=False)
     """Instance of VLC event manager."""
 
-    vlc_callbacks: dict[vlc.EventType, Callable] = field(
+    vlc_callbacks: dict[vlc.EventType, Callable[[vlc.EventType], None]] = field(
         init=False, default_factory=dict
     )
     """Low level callbacks associated with VLC."""
@@ -208,7 +208,9 @@ class MediaPlayerVlc(MediaPlayer):
         self.set_vlc_callback(vlc.EventType.MediaPlayerPlaying, self.handle_playing)
         self.set_vlc_callback(vlc.EventType.MediaPlayerPaused, self.handle_paused)
 
-    def set_vlc_callback(self, event: vlc.EventType, callback: Callable) -> None:
+    def set_vlc_callback(
+        self, event: vlc.EventType, callback: Callable[[vlc.EventType], None]
+    ) -> None:
         """Assing an arbitrary callback to a VLC event.
 
         Callback is attached to the VLC event manager and added to the
@@ -661,7 +663,12 @@ def get_metadata(media: vlc.Media) -> dict[str, Any]:
             value.pop(METADATA_MARKER_KEY)
             return value
 
-        except (json.JSONDecodeError, TypeError, KeyError, AttributeError):
+        except (
+            json.JSONDecodeError,
+            TypeError,
+            KeyError,
+            AssertionError,
+        ):
             continue
 
     raise ValueError("This media has no set metadata")

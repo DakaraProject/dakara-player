@@ -158,9 +158,13 @@ class MediaPlayer:
 
 @dataclass
 class EventManager:
-    events: dict[EventType, Callable] = field(init=False, default_factory=dict)
+    events: dict[EventType, Callable[[EventType], None]] = field(
+        init=False, default_factory=dict
+    )
 
-    def event_attach(self, event: EventType, callback: Callable) -> None:
+    def event_attach(
+        self, event: EventType, callback: Callable[[EventType], None]
+    ) -> None:
         self.events[event] = callback
 
 

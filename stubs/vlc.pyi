@@ -70,4 +70,6 @@ class MediaPlayer:
 
 @type_check_only
 class EventManager:
-    def event_attach(self, event: EventType, callback: Callable) -> None: ...
+    def event_attach(
+        self, event: EventType, callback: Callable[[EventType], None]
+    ) -> None: ...

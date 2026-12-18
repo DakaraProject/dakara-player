@@ -26,16 +26,20 @@ class MPV:
         start_mpv: bool = True,
         ipc_socket: str | None = None,
         mpv_location: str | None = None,
-        log_handler: Callable | None = None,
+        log_handler: Callable[[str, str, str], None] | None = None,
         loglevel: str | None = None,
-        quit_callback: Callable | None = None,
+        quit_callback: Callable[..., None] | None = None,
         start_retries: int = 5,
         start_retry_delay_ms: int = 1000,
         diagnose_start_failures: bool = True,
     ) -> None: ...
     def terminate(self) -> None: ...
-    def bind_event(self, name: str, function: Callable) -> None: ...
-    def bind_property_observer(self, name: str, function: Callable) -> None: ...
+    def bind_event(
+        self, name: str, function: Callable[[dict[str, Any]], None]
+    ) -> None: ...
+    def bind_property_observer(
+        self, name: str, function: Callable[[str, bool], None]
+    ) -> None: ...
     def play(self, path: str) -> None: ...
 
 @type_check_only

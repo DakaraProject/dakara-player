@@ -80,7 +80,7 @@ class MediaPlayer(Worker, ABC):
     idle_item: "MediaPlayerItemIdle | None" = field(init=False, default=None)
     """Idle item object."""
 
-    callbacks: dict[str, Callable] = field(init=False, default_factory=dict)
+    callbacks: dict[str, Callable[..., None]] = field(init=False, default_factory=dict)
     """High level callbacks associated with the media player."""
 
     durations: dict[str, int] = field(init=False)
@@ -421,7 +421,7 @@ class MediaPlayer(Worker, ABC):
         logger.debug("Clearing internal memory")
         self.entry = None
 
-    def set_callback(self, name: str, callback: Callable) -> None:
+    def set_callback(self, name: str, callback: Callable[..., None]) -> None:
         """Set callback to the media player.
 
         Args:
@@ -527,7 +527,9 @@ class MediaPlayer(Worker, ABC):
         return self.text_paths[what]
 
 
-def on_playing_this(what_list: list[str], default_return: Any = None) -> Callable:
+def on_playing_this(
+    what_list: list[str], default_return: Any = None
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator for methods that necessitate the player to be playing
     something specifically.
 
@@ -537,7 +539,7 @@ def on_playing_this(what_list: list[str], default_return: Any = None) -> Callabl
             `None`.
     """
 
-    def decorator(function: Callable) -> Callable:
+    def decorator(function: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(function)
         def wrap(self: Any, *args: Any, **kwargs: Any) -> Any:
             for what in what_list:
