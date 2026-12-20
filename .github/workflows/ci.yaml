@@ -118,7 +118,7 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Run typing checks
-        run: python -m mypy src --check
+        run: python -m mypy --strict src
 
       - name: Run import order checks
         run: python -m isort . --check
