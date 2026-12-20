@@ -80,3 +80,8 @@ ignore = []
 
 [tool.mypy]
 mypy_path = "stubs"
+
+[tool.coverage.report]
+exclude_also = [
+    "@(abc\\.)?abstractmethod",
+]
