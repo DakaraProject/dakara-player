@@ -4,7 +4,7 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from threading import Event, Thread
-from typing import Any, ClassVar, Self, Type
+from typing import Any, ClassVar, Self
 
 try:
     import tkinter
@@ -232,7 +232,7 @@ class TkWindowManager(BaseWindowManager):
         return self.id
 
 
-def get_window_manager_class() -> Type[BaseWindowManager]:
+def get_window_manager_class() -> type[BaseWindowManager]:
     """Give an available window manager class.
 
     Returns:
@@ -245,7 +245,7 @@ def get_window_manager_class() -> Type[BaseWindowManager]:
     return DummyWindowManager
 
 
-WindowManager: Type[BaseWindowManager] = get_window_manager_class()
+WindowManager: type[BaseWindowManager] = get_window_manager_class()
 """Available window manager class."""
 
 

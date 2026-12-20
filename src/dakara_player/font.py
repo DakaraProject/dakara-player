@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
 from shutil import copy
-from typing import Any, ClassVar, Iterator, Self, Type
+from typing import Any, ClassVar, Iterator, Self
 
 from dakara_base.exceptions import DakaraError
 
@@ -18,7 +18,7 @@ FONT_EXTENSIONS = (".ttf", ".otf")
 logger = logging.getLogger(__name__)
 
 
-def get_font_loader_class() -> "Type[FontLoader]":
+def get_font_loader_class() -> "type[FontLoader]":
     """Get the font loader associated to the current platform.
 
     Returns:

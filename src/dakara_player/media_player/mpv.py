@@ -6,7 +6,7 @@ from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
-from typing import Any, ClassVar, Type
+from typing import Any, ClassVar
 
 import python_mpv_jsonipc as mpv
 from dakara_base.config import Config
@@ -97,7 +97,7 @@ class MediaPlayerMpv(MediaPlayer, ABC):
         raise VersionNotFoundError("Unable to get mpv version")
 
     @staticmethod
-    def get_class_from_version(version: Version) -> "Type[MediaPlayerMpv]":
+    def get_class_from_version(version: Version) -> "type[MediaPlayerMpv]":
         """Get the mpv media player class according to installed version.
 
         Args:

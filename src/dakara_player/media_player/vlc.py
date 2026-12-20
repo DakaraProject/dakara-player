@@ -6,7 +6,7 @@ import platform
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Type
+from typing import Any, Callable, ClassVar
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -115,7 +115,7 @@ class MediaPlayerVlc(MediaPlayer):
 
         # window for VLC
         if config_vlc.get("use_default_window", False):
-            window_manager_class: Type[BaseWindowManager] = DummyWindowManager
+            window_manager_class: type[BaseWindowManager] = DummyWindowManager
 
         else:
             window_manager_class = WindowManager
