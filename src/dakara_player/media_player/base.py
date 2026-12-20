@@ -535,8 +535,8 @@ def on_playing_this(
 
     Args:
         what_list: List of possible states.
-        default_return: Value to return if the state is different.  Default to
-            `None`.
+        default_return: Value to return if the state is different. Default to
+        `None`.
     """
 
     def decorator(function: Callable[..., Any]) -> Callable[..., Any]:
