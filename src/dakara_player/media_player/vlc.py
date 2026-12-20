@@ -6,7 +6,7 @@ import platform
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, ClassVar
+from typing import Any, Callable, ClassVar, cast
 
 from dakara_base.config import Config
 from dakara_base.exceptions import DakaraError
@@ -262,8 +262,7 @@ class MediaPlayerVlc(MediaPlayer):
         ):
             return False
 
-        metadata = get_metadata(media)["type"]
-        assert isinstance(metadata, str)
+        metadata: str = get_metadata(media)["type"]
         return metadata == what
 
     def play(self, what: str) -> None:
@@ -281,15 +280,15 @@ class MediaPlayerVlc(MediaPlayer):
 
         elif what == "transition":
             assert self.entry is not None
-            assert type(self.entry.items["transition"]) is MediaPlayerItemTransition
-            media = get_transition_media(
-                self.entry.items["transition"], self.media_parameters
+            item_transition = cast(
+                MediaPlayerItemTransition, self.entry.items["transition"]
             )
+            media = get_transition_media(item_transition, self.media_parameters)
 
         elif what == "song":
             assert self.entry is not None
-            assert type(self.entry.items["song"]) is MediaPlayerItemSong
-            media = get_song_media(self.entry.items["song"], self.media_parameters)
+            item_song = cast(MediaPlayerItemSong, self.entry.items["song"])
+            media = get_song_media(item_song, self.media_parameters)
 
         else:
             raise ValueError("Unexpected action to play: {}".format(what))
@@ -659,7 +658,7 @@ def get_metadata(media: vlc.Media) -> dict[str, Any]:
         # try to convert the content of the slot
         try:
             value = json.loads(meta)
-            assert isinstance(value, dict)
+            assert type(value) is dict
             value.pop(METADATA_MARKER_KEY)
             return value
 

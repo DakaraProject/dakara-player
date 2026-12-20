@@ -6,7 +6,7 @@ from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import python_mpv_jsonipc as mpv
 from dakara_base.config import Config
@@ -245,8 +245,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         assert len(playlist) == 1, "Too many entries in mpv internal playlist"
 
         media = playlist[0]
-        is_playing = media.get("playing", False)
-        assert type(is_playing) is bool
+        is_playing: bool = media.get("playing", False)
         return is_playing
 
     def is_paused(self) -> bool:
@@ -317,8 +316,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             return
 
         # call the play method if `play` is in data dictionary
-        if play_data := data.pop("play", None):
-            assert type(play_data) is str
+        if play_data := cast(str | None, data.pop("play", None)):
             self.player.play(play_data)
 
         # set other values
@@ -362,15 +360,15 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         elif what == "transition":
             assert self.entry is not None
-            item = self.entry.items["transition"]
-            assert type(item) is MediaPlayerItemTransition
-            data = get_transition_data(item)
+            item_transition = cast(
+                MediaPlayerItemTransition, self.entry.items["transition"]
+            )
+            data = get_transition_data(item_transition)
 
         elif what == "song":
             assert self.entry is not None
-            item = self.entry.items["song"]
-            assert type(item) is MediaPlayerItemSong
-            data = get_song_data(item)
+            item_song = cast(MediaPlayerItemSong, self.entry.items["song"])
+            data = get_song_data(item_song)
 
         else:
             raise ValueError("Unexpected action to play: {}".format(what))
@@ -821,8 +819,7 @@ class MediaPlayerMpvPost0340(MediaPlayerMpvPost0330):
         Returns:
             `True` if initializing.
         """
-        initializing = self.player_data.get("initializing", False)
-        assert isinstance(initializing, bool)
+        initializing: bool = self.player_data.get("initializing", False)
         return initializing
 
     def load_player(self) -> None:

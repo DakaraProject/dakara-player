@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Sequence, cast
 
 from dakara_base.exceptions import DakaraError
 from jinja2 import (
@@ -142,8 +142,9 @@ class TextGenerator:
             list: List of the different loaders.
         """
         assert self.environment is not None
-        assert type(self.environment.loader) is ChoiceLoader
-        return self.environment.loader.loaders
+        assert self.environment.loader is not None
+        loader = cast(ChoiceLoader, self.environment.loader)
+        return loader.loaders
 
     def check_template(self, template_name: str, file_name: str) -> None:
         """Check if a template is accessible either custom or default.
