@@ -24,7 +24,7 @@ from dakara_player.media_player.base import (
     on_playing_this,
 )
 from dakara_player.mpv.check import is_mpv_available
-from dakara_player.server_types import PlaylistEntry
+from dakara_player.server_types import PlaylistEntryType
 
 SUBTITLE_EXTENSIONS = [
     ".ass",
@@ -479,7 +479,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         self.player.terminate()
         logger.debug("Stopped player")
 
-    def set_playlist_entry_player(self, playlist_entry: PlaylistEntry) -> None:
+    def set_playlist_entry_player(self, playlist_entry: PlaylistEntryType) -> None:
         """Prepare player for new playlist entry.
 
         Args:

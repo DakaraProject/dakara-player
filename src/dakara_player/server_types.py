@@ -1,59 +1,59 @@
 """Types coming from the server."""
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
-class WorkAlternativeTitle(TypedDict):
+class WorkAlternativeTitleType(TypedDict):
     title: str
+
+
+class WorkTypeType(TypedDict):
+    id: int
+    name: NotRequired[str]
+    name_plural: NotRequired[str]
+    query_name: str
+    icon_name: NotRequired[str]
 
 
 class WorkType(TypedDict):
     id: int
-    name: str
-    name_plural: str
-    query_name: str
-    icon_name: str
-
-
-class Work(TypedDict):
-    id: int
     title: str
     subtitle: str | None
-    alternative_titles: list[WorkAlternativeTitle]
-    work_type: WorkType
+    alternative_titles: list[WorkAlternativeTitleType]
+    work_type: WorkTypeType
 
 
-class WorkLink(TypedDict):
+class SongWorkLinkType(TypedDict):
     id: int
-    work: Work
+    work: WorkType
     link_type: str
     link_type_number: int | None
     episodes: str | None
 
 
-class Artist(TypedDict):
+class ArtistType(TypedDict):
     id: int
     name: str
 
 
-class Song(TypedDict):
+class SongType(TypedDict):
     title: str
     duration: int
-    artists: list[Artist]
-    works: list[WorkLink]
+    artists: list[ArtistType]
+    works: list[SongWorkLinkType]
     file_path: str
     instrumental_file: str
     instrumental_track: int
 
 
-class User(TypedDict):
+class UserType(TypedDict):
     id: int
     username: str
 
 
-class PlaylistEntry(TypedDict):
+class PlaylistEntryType(TypedDict):
     id: int
-    song: Song
+    song: SongType
     date_created: str
-    owner: User
+    owner: UserType
     use_instrumental: bool

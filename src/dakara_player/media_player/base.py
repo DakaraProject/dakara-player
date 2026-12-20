@@ -15,7 +15,7 @@ from dakara_base.safe_workers import Worker
 from packaging.version import Version
 
 from dakara_player.background import BackgroundLoader
-from dakara_player.server_types import PlaylistEntry
+from dakara_player.server_types import PlaylistEntryType
 from dakara_player.text import TextGenerator
 from dakara_player.version import __version__
 
@@ -375,7 +375,7 @@ class MediaPlayer(Worker, ABC):
         raise NotImplementedError
 
     def set_playlist_entry(
-        self, playlist_entry: PlaylistEntry, autoplay: bool = True
+        self, playlist_entry: PlaylistEntryType, autoplay: bool = True
     ) -> None:
         """Prepare playlist entry base data to be played.
 
@@ -409,7 +409,7 @@ class MediaPlayer(Worker, ABC):
         if autoplay:
             self.play("transition")
 
-    def set_playlist_entry_player(self, playlist_entry: PlaylistEntry) -> None:
+    def set_playlist_entry_player(self, playlist_entry: PlaylistEntryType) -> None:
         """Prepare player for new playlist entry.
 
         Args:
@@ -601,7 +601,7 @@ class MediaPlayerEntry:
     kara_folder_path: Path
     """Absolute path to the karaoke directory."""
 
-    playlist_entry: PlaylistEntry
+    playlist_entry: PlaylistEntryType
     """Playlist entry as received from the server."""
 
     items: dict[str, MediaPlayerItem] = field(init=False, default_factory=dict)
