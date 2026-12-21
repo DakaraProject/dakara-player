@@ -128,7 +128,7 @@ class BaseTestCase(TestCase):
                 tempdir = Path("temp")
 
             yield (
-                MediaPlayerVlc(Event(), Queue(), config, tempdir),
+                MediaPlayerVlc(Event(), Queue(), config=config, tempdir=tempdir),
                 (
                     mocked_instance_class.return_value,
                     mocked_background_loader_class.return_value,
@@ -153,7 +153,7 @@ class MediaPlayerVlcTestCase(BaseTestCase):
         with self.assertRaisesRegex(
             MediaPlayerNotAvailableError, "VLC is not available"
         ):
-            MediaPlayerVlc(Event(), Queue(), {}, Path("temp"))
+            MediaPlayerVlc(Event(), Queue(), config={}, tempdir=Path("temp"))
 
     def set_playlist_entry(self, vlc_player):
         """Set a playlist entry and make the player play it.

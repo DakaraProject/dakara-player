@@ -3,7 +3,7 @@ installed."""
 
 from dataclasses import InitVar, dataclass, field
 from enum import IntEnum
-from typing import ByteString, Callable
+from typing import Callable
 from warnings import warn
 
 from dakara_base.exceptions import DakaraError
@@ -21,7 +21,7 @@ def display_module_warning() -> None:
     )
 
 
-def libvlc_get_version() -> ByteString:
+def libvlc_get_version() -> bytes:
     return "0.0.0 Dummy".encode("utf-8")
 
 
@@ -62,10 +62,16 @@ class Media:
     parameter_1: InitVar[str | None] = None
     parameter_2: InitVar[str | None] = None
     parameter_3: InitVar[str | None] = None
-    parameters: list[str] = field(init=False)
+    parameters: list[str | None] = field(init=False)
     meta: list[str | None] = field(init=False)
 
-    def __post_init__(self, parameter_0, parameter_1, parameter_2, parameter_3):
+    def __post_init__(
+        self,
+        parameter_0: str | None,
+        parameter_1: str | None,
+        parameter_2: str | None,
+        parameter_3: str | None,
+    ) -> None:
         self.parameters = [parameter_0, parameter_1, parameter_2, parameter_3]
         self.meta = ["media", None, None]
 
@@ -98,24 +104,18 @@ class Media:
 
 
 class Meta:
-    _enum_names_ = {0: "", 1: "", 2: ""}
+    _enum_names_: dict[int, str] = {0: "", 1: "", 2: ""}
 
 
 @dataclass
 class Instance:
-    parameter_0: InitVar[str | None] = None
-    parameter_1: InitVar[str | None] = None
-    parameter_2: InitVar[str | None] = None
-    parameter_3: InitVar[str | None] = None
-    parameters: list[str] = field(init=False)
-
-    def __post_init__(self, parameter_0, parameter_1, parameter_2, parameter_3):
-        self.parameters = [parameter_0, parameter_1, parameter_2, parameter_3]
+    parameters: list[str] | None = None
 
     def media_player_new(self) -> "MediaPlayer":
         return MediaPlayer()
 
 
+@dataclass
 class MediaPlayer:
     media: Media | None = None
 
@@ -158,9 +158,13 @@ class MediaPlayer:
 
 @dataclass
 class EventManager:
-    events: dict[EventType, Callable] = field(init=False, default_factory=dict)
+    events: dict[EventType, Callable[[EventType], None]] = field(
+        init=False, default_factory=dict
+    )
 
-    def event_attach(self, event: EventType, callback: Callable):
+    def event_attach(
+        self, event: EventType, callback: Callable[[EventType], None]
+    ) -> None:
         self.events[event] = callback
 
 

@@ -38,7 +38,7 @@ class DakaraWorkerTestCase(TestCase):
 
         # create Dakara worker
         with self.assertLogs("dakara_player.player", "DEBUG") as logger:
-            DakaraWorker(stop, errors, CONFIG)
+            DakaraWorker(stop, errors, config=CONFIG)
 
         # assert effect on logs
         self.assertListEqual(
@@ -53,7 +53,7 @@ class DakaraWorkerTestCase(TestCase):
         config = deepcopy(CONFIG)
         config["player"]["player_name"] = "Vlc"
 
-        worker = DakaraWorker(stop, errors, config)
+        worker = DakaraWorker(stop, errors, config=config)
         media_player_class = worker.get_media_player_class()
 
         self.assertIs(media_player_class, MediaPlayerVlc)
@@ -65,7 +65,7 @@ class DakaraWorkerTestCase(TestCase):
         config = deepcopy(CONFIG)
         config["player"]["player_name"] = "Mpv"
 
-        worker = DakaraWorker(stop, errors, config)
+        worker = DakaraWorker(stop, errors, config=config)
         media_player_class = worker.get_media_player_class()
 
         self.assertIs(media_player_class, MediaPlayerMpv.from_version)
@@ -75,7 +75,7 @@ class DakaraWorkerTestCase(TestCase):
         stop = Event()
         errors = Queue()
 
-        worker = DakaraWorker(stop, errors, CONFIG)
+        worker = DakaraWorker(stop, errors, config=CONFIG)
         media_player_class = worker.get_media_player_class()
 
         self.assertIs(media_player_class, MediaPlayerVlc)
@@ -87,7 +87,7 @@ class DakaraWorkerTestCase(TestCase):
         config = deepcopy(CONFIG)
         config["player"]["player_name"] = "Unknown"
 
-        worker = DakaraWorker(stop, errors, config)
+        worker = DakaraWorker(stop, errors, config=config)
 
         with self.assertRaisesRegex(
             UnsupportedMediaPlayerError, "No media player for 'Unknown'"
@@ -129,7 +129,7 @@ class DakaraWorkerTestCase(TestCase):
         errors = Queue()
 
         # create Dakara worker
-        dakara_worker = DakaraWorker(stop, errors, CONFIG)
+        dakara_worker = DakaraWorker(stop, errors, config=CONFIG)
 
         # set the stop event
         stop.set()
@@ -145,7 +145,9 @@ class DakaraWorkerTestCase(TestCase):
         mocked_temporary_directory_class.assert_called_with(suffix=".dakara")
         mocked_font_loader_class.assert_called_with("dakara_player.resources.fonts")
         mocked_font_loader.load.assert_called_with()
-        mocked_vlc_player_class.assert_called_with(stop, errors, CONFIG["player"], ANY)
+        mocked_vlc_player_class.assert_called_with(
+            stop, errors, config=CONFIG["player"], tempdir=ANY
+        )
         mocked_vlc_player.load.assert_called_with()
         mocked_dakara_http_client_class.assert_called_with(
             CONFIG["server"], endpoint_prefix="api/", mute_raise=True
@@ -174,7 +176,7 @@ class DakaraPlayerTestCase(TestCase):
     def test_init(self):
         """Test to create the object."""
         with self.assertLogs("dakara_player.player", "DEBUG") as logger:
-            DakaraPlayer(CONFIG)
+            DakaraPlayer(config=CONFIG)
 
         # assert effect on logs
         self.assertListEqual(logger.output, ["DEBUG:dakara_player.player:Started main"])
@@ -182,7 +184,7 @@ class DakaraPlayerTestCase(TestCase):
     @patch("dakara_player.player.check_version")
     def test_load(self, mocked_check_version):
         """Test to perform side-effect actions."""
-        dakara_player = DakaraPlayer(CONFIG)
+        dakara_player = DakaraPlayer(config=CONFIG)
         dakara_player.load()
 
         # assert call
@@ -191,8 +193,8 @@ class DakaraPlayerTestCase(TestCase):
     @patch.object(DakaraPlayer, "run_safe")
     def test_run(self, mocked_run_safe):
         """Test a dummy run."""
-        dakara_player = DakaraPlayer(CONFIG)
+        dakara_player = DakaraPlayer(config=CONFIG)
         dakara_player.run()
 
         # assert the call
-        mocked_run_safe.assert_called_with(DakaraWorker, CONFIG)
+        mocked_run_safe.assert_called_with(DakaraWorker, config=CONFIG)

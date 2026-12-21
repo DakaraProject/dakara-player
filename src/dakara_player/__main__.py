@@ -2,7 +2,7 @@
 
 import logging
 import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 
 from dakara_base.config import (
     Config,
@@ -24,7 +24,10 @@ from dakara_player.user_resources import create_resource_files
 from dakara_player.version import __date__, __version__
 
 CONFIG_FILE = "player.yaml"
+"""Dakara player config file name."""
+
 CONFIG_PREFIX = "DAKARA"
+"""Dakara player config environment variables prefix."""
 
 
 logger = logging.getLogger(__name__)
@@ -45,11 +48,11 @@ handle_parameter_error = generate_exception_handler(
 )
 
 
-def get_parser():
+def get_parser() -> ArgumentParser:
     """Get a parser.
 
     Returns:
-        argparse.ArgumentParser: Parser.
+        Parser.
     """
     # main parser
     parser = ArgumentParser(
@@ -114,21 +117,21 @@ def get_parser():
     return parser
 
 
-def play(args):
+def play(args: Namespace) -> None:
     """Run the player.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     with handle_config_not_found():
         create_logger()
         config = Config(CONFIG_PREFIX)
-        config.load_file(directories.user_config_path / CONFIG_FILE)
+        config.load_file(CONFIG_FILE)
         config.check_mandatory_keys(["player", "server"])
         config.set_debug(args.debug)
         set_loglevel(config)
 
-    dakara = DakaraPlayer(config)
+    dakara = DakaraPlayer(config=config)
 
     with handle_config_incomplete():
         dakara.load()
@@ -138,29 +141,29 @@ def play(args):
         dakara.run()
 
 
-def create_config(args):
+def create_config(args: Namespace) -> None:
     """Create the config file.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     create_logger(custom_log_format="%(message)s", custom_log_level="INFO")
     create_config_file("dakara_player.resources", CONFIG_FILE, args.force)
     logger.info("Please edit this file")
 
 
-def create_resources(args):
+def create_resources(args: Namespace) -> None:
     """Create resource files.
 
     Args:
-        args (argparse.Namespace): Arguments from command line.
+        args: Arguments from command line.
     """
     create_logger(custom_log_format="%(message)s", custom_log_level="INFO")
     create_resource_files(args.force)
     logger.info("You can now customize those files")
 
 
-def main():
+def main() -> None:
     """Main command."""
     parser = get_parser()
     args = parser.parse_args()

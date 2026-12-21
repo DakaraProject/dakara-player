@@ -11,10 +11,10 @@ def mrl_to_path(file_mrl: str) -> Path:
     looking path format.
 
     Args:
-        file_mrl (str): Path to the resource within MRL format.
+        file_mrl: Path to the resource within MRL format.
 
     Returns:
-        pathlib.Path: Path to the resource.
+        Path to the resource.
     """
     # TODO Replace by pathlib.Path.from_uri() available in Python 3.13
     path_string = unquote(urlparse(file_mrl).path)

@@ -15,7 +15,7 @@ def is_vlc_available() -> bool:
     for `vlc.Instance()` by instance).
 
     Returns:
-        bool: True if VLC can be imported and used.
+        True if VLC can be imported and used.
     """
     # try to import
     try:

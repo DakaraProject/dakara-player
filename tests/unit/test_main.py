@@ -78,7 +78,7 @@ class PlayTestCase(TestCase):
         mocked_load_file.assert_called_with(ANY)
         mocked_check_mandatory_keys.assert_called_with(["player", "server"])
         mocked_set_loglevel.assert_called_with(ANY)
-        mocked_dakara_player_class.assert_called_with(ANY)
+        mocked_dakara_player_class.assert_called_with(config=ANY)
         mocked_dakara_player_class.return_value.load.assert_called_with()
         mocked_dakara_player_class.return_value.run.assert_called_with()
 
