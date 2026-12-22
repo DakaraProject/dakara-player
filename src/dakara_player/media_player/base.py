@@ -460,7 +460,6 @@ class MediaPlayer(Worker, ABC):
         """Set dummy callbacks that have to be defined externally."""
         self.set_callback("started_transition", lambda playlist_entry_id: None)
         self.set_callback("started_song", lambda playlist_entry_id: None)
-        self.set_callback("could_not_play", lambda playlist_entry_id: None)
         self.set_callback("finished", lambda playlist_entry_id: None)
         self.set_callback("paused", lambda playlist_entry_id, timing: None)
         self.set_callback("resumed", lambda playlist_entry_id, timing: None)

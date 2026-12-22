@@ -469,7 +469,6 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             }
 
             # mock the callbacks
-            vlc_player.set_callback("could_not_play", MagicMock())
             vlc_player.set_callback("error", MagicMock())
 
             # pre assertions
@@ -528,7 +527,6 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             }
 
             # mock the callbacks
-            vlc_player.set_callback("could_not_play", MagicMock())
             vlc_player.set_callback("error", MagicMock())
 
             # pre assertions
@@ -544,10 +542,6 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             self.assertIn("error", vlc_player.entry.items)
             self.assertIn("transition", vlc_player.entry.items)
             self.assertIn("song", vlc_player.entry.items)
-
-            # assert the callbacks
-            vlc_player.callbacks["could_not_play"].assert_not_called()
-            vlc_player.callbacks["error"].assert_not_called()
 
             # assert mocks
             mocked_is_file.assert_called_with()

@@ -205,6 +205,9 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
                 self.playlist_entry1["id"]
             )
 
+            # check timing is always 0
+            self.assertEqual(vlc_player.get_timing(), 0)
+
             # wait for the media to start
             self.wait_is_playing(vlc_player, "song")
 
@@ -437,6 +440,9 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             vlc_player.callbacks["error"].assert_called_with(
                 self.playlist_entry4["id"], "File not found"
             )
+
+            # check timing is always 0
+            self.assertEqual(vlc_player.get_timing(), 0)
 
             # wait for the media to end
             self.wait(vlc_player, lambda: not vlc_player.is_playing())

@@ -88,14 +88,6 @@ class DakaraManagerTestCase(TestCase):
         # call assertions
         self.client_http.put_status_started_error.assert_called_once_with(999)
 
-    def test_handle_could_not_play(self):
-        """Test the callback called when a playlist entry could not play."""
-        # call the method
-        self.dakara_manager.handle_could_not_play(999)
-
-        # call assertions
-        self.client_http.put_status_could_not_play.assert_called_once_with(999)
-
     def test_handle_paused(self):
         """Test the callback called when the player is paused."""
         # call the method

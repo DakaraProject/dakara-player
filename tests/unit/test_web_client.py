@@ -215,39 +215,6 @@ class HTTPClientDakaraTestCase(TestCase):
         mocked_put.assert_not_called()
 
     @patch.object(HTTPClientDakara, "put")
-    def test_put_status_could_not_play_successful(self, mocked_put):
-        """Test to report that a playlist entry could not be played."""
-        # call the method
-        with self.assertLogs("dakara_player.web_client", "DEBUG") as logger:
-            self.http_client.put_status_could_not_play(42)
-
-        # assert the effect on logs
-        self.assertListEqual(
-            logger.output,
-            [
-                "DEBUG:dakara_player.web_client:"
-                "Telling the server that the playlist entry 42 could not play"
-            ],
-        )
-
-        # assert the call
-        mocked_put.assert_called_with(
-            endpoint="playlist/player/status/",
-            data={"event": "could_not_play", "playlist_entry_id": 42},
-            message_on_error="Unable to report that playlist entry could not play",
-        )
-
-    @patch.object(HTTPClientDakara, "put")
-    def test_put_status_could_not_play_failed(self, mocked_put):
-        """Test to report that an invalid playlist entry could not be played."""
-        # call the method
-        with self.assertRaises(AssertionError):
-            self.http_client.put_status_could_not_play(None)
-
-        # assert the call
-        mocked_put.assert_not_called()
-
-    @patch.object(HTTPClientDakara, "put")
     def test_put_status_paused_successful(self, mocked_put):
         """Test to report that the player paused."""
         # call the method

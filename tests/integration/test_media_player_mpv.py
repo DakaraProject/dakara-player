@@ -185,6 +185,9 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
                 self.playlist_entry1["id"]
             )
 
+            # check timing is always 0
+            self.assertEqual(mpv_player.get_timing(), 0)
+
             # wait for the media to start
             self.wait_is_playing(mpv_player, "song")
 
@@ -351,6 +354,9 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             mpv_player.callbacks["error"].assert_called_with(
                 self.playlist_entry4["id"], "File not found"
             )
+
+            # check timing is always 0
+            self.assertEqual(mpv_player.get_timing(), 0)
 
             # wait for the media to end
             self.wait(mpv_player, lambda: not mpv_player.is_playing())

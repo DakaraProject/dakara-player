@@ -165,29 +165,6 @@ class HTTPClientDakara(HTTPClient):
         )
 
     @authenticated
-    def put_status_could_not_play(self, playlist_entry_id: int) -> None:
-        """Report that a playlist entry could not play.
-
-        Args:
-            playlist_entry_id: ID of the playlist entry. Must not be `None`.
-
-        Raises:
-            AssertError: If `playlist_entry_id` is `None`.
-        """
-        assert playlist_entry_id is not None, "Entry with ID None is invalid"
-
-        logger.debug(
-            "Telling the server that the playlist entry %i could not play",
-            playlist_entry_id,
-        )
-
-        self.put(
-            endpoint="playlist/player/status/",
-            data={"event": "could_not_play", "playlist_entry_id": playlist_entry_id},
-            message_on_error="Unable to report that playlist entry could not play",
-        )
-
-    @authenticated
     def put_status_paused(self, playlist_entry_id: int, timing: int) -> None:
         """Report that the player is paused.
 

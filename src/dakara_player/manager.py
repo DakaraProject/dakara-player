@@ -38,7 +38,6 @@ class DakaraManager:
         )
         self.media_player.set_callback("started_song", self.handle_started_song)
         self.media_player.set_callback("started_error", self.handle_started_error)
-        self.media_player.set_callback("could_not_play", self.handle_could_not_play)
         self.media_player.set_callback("finished", self.handle_finished)
         self.media_player.set_callback("paused", self.handle_paused)
         self.media_player.set_callback("resumed", self.handle_resumed)
@@ -92,14 +91,6 @@ class DakaraManager:
             message: Text describing the error.
         """
         self.client_http.put_status_started_error(playlist_entry_id)
-
-    def handle_could_not_play(self, playlist_entry_id: int) -> None:
-        """Callback when a playlist entry could not play.
-
-        Args:
-            playlist_entry_id: Playlist entry ID.
-        """
-        self.client_http.put_status_could_not_play(playlist_entry_id)
 
     def handle_paused(self, playlist_entry_id: int, timing: int) -> None:
         """Callback when the player is paused.
