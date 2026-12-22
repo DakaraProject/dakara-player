@@ -257,14 +257,17 @@ class MediaPlayerVlc(MediaPlayer):
         if not media:
             return False
 
+        media_type: str = get_metadata(media)["type"]
+
+        # if the idle screen is checked
+        if what == "idle":
+            return media_type == "idle"
+
         # if no playlist entry is supposed to play
-        if what in ("transition", "song") and (
-            self.entry is None or not self.entry.is_loaded()
-        ):
+        if self.entry is None or not self.entry.is_loaded():
             return False
 
-        metadata: str = get_metadata(media)["type"]
-        return metadata == what
+        return media_type == what
 
     def play(self, what: str) -> None:
         """Request VLC to play something.
