@@ -764,9 +764,63 @@ class MediaPlayerVlcTestCase(BaseTestCase):
                 ],
             )
 
+            # assert the callbacks
+            vlc_player.callbacks["error"].assert_called_with(42, "Unable to play")
+
             # assert the call
             mocked_generate_text.assert_called_with(vlc_player, "error")
             mocked_play.assert_called_with(vlc_player, "error")
+
+    @patch.object(MediaPlayerVlc, "play", autospec=True)
+    @patch.object(MediaPlayerVlc, "generate_text", autospec=True)
+    def test_handle_encountered_error_twice(self, mocked_generate_text, mocked_play):
+        """Test error callback called twice."""
+        with self.get_instance() as (vlc_player, _, _):
+            self.set_playlist_entry(vlc_player)
+            self.set_media(vlc_player, "song")
+
+            # mock the call
+            vlc_player.set_callback("error", MagicMock())
+
+            # call the method once
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG"):
+                vlc_player.handle_encountered_error("event")
+
+            # post-asserts
+            self.assertEqual(vlc_player.entry.error_message, "Unable to play")
+
+            # alter outcome and reset mocks
+            vlc_player.entry.error_message = "already called"
+            mocked_generate_text.reset_mock()
+            mocked_play.reset_mock()
+            vlc_player.callbacks["error"].reset_mock()
+
+            # call the method a second time
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG") as logger:
+                vlc_player.handle_encountered_error("event")
+
+            # post-asserts
+            self.assertNotEqual(vlc_player.entry.error_message, "Unable to play")
+
+            assert_no_errors(vlc_player)
+
+            # assert effect on logs
+            self.assertListEqual(
+                logger.output,
+                [
+                    "DEBUG:dakara_player.media_player.vlc:Encountered error callback "
+                    "called",
+                    "DEBUG:dakara_player.media_player.vlc:Callback discarded as an "
+                    "error was already captured for this playlist entry",
+                ],
+            )
+
+            # assert the callbacks
+            vlc_player.callbacks["error"].assert_not_called()
+
+            # assert the call
+            mocked_generate_text.assert_not_called()
+            mocked_play.assert_not_called()
 
     @patch.object(MediaPlayerVlc, "get_timing")
     def test_handle_playing_resumed(self, mocked_get_timing):

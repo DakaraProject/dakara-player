@@ -492,6 +492,10 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         mpv_player, _, _ = self.get_instance()
         self.set_playlist_entry(mpv_player)
 
+        # mock the call
+        mpv_player.set_callback("error", MagicMock())
+
+        # pre-asserts
         self.assertIsNone(mpv_player.entry.error_message)
 
         # call the method
@@ -500,6 +504,11 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
             self.assertLogs("mpv", "DEBUG") as logger_mpv,
         ):
             mpv_player.handle_log_messages("fatal", "mpv.component", "error message")
+
+        # post-asserts
+        self.assertEqual(
+            mpv_player.entry.error_message, "Unable to play: error message"
+        )
 
         assert_no_errors(mpv_player)
 
@@ -517,13 +526,73 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
             logger_mpv.output, ["CRITICAL:mpv:mpv.component: error message"]
         )
 
+        # assert the callbacks
+        mpv_player.callbacks["error"].assert_called_with(
+            42, "Unable to play: error message"
+        )
+
         # assert the call
         mocked_generate_text.assert_called_with(mpv_player, "error")
         mocked_play.assert_called_with(mpv_player, "error")
 
+    @patch.object(MediaPlayerMpvOld, "play", autospec=True)
+    @patch.object(MediaPlayerMpvOld, "generate_text", autospec=True)
+    def test_handle_log_messages_fatar_twice(self, mocked_generate_text, mocked_play):
+        """Test log message callback."""
+        # create instance
+        mpv_player, _, _ = self.get_instance()
+        self.set_playlist_entry(mpv_player)
+
+        # mock the call
+        mpv_player.set_callback("error", MagicMock())
+
+        # call the method once
+        with (
+            self.assertLogs("dakara_player.media_player.mpv", "DEBUG"),
+            self.assertLogs("mpv", "DEBUG"),
+        ):
+            mpv_player.handle_log_messages("fatal", "mpv.component", "error message")
+
+        # post-asserts
         self.assertEqual(
             mpv_player.entry.error_message, "Unable to play: error message"
         )
+
+        # reset mocks
+        mocked_generate_text.reset_mock()
+        mocked_play.reset_mock()
+        mpv_player.callbacks["error"].reset_mock()
+
+        # call the method a second time
+        with (
+            self.assertLogs("dakara_player.media_player.mpv", "DEBUG") as logger,
+            self.assertLogs("mpv", "DEBUG"),
+        ):
+            mpv_player.handle_log_messages("fatal", "mpv.component", "another message")
+
+        # post-asserts
+        self.assertEqual(
+            mpv_player.entry.error_message, "Unable to play: error message"
+        )
+
+        assert_no_errors(mpv_player)
+
+        # assert effect on logs
+        self.assertListEqual(
+            logger.output,
+            [
+                "DEBUG:dakara_player.media_player.mpv:Log message callback called",
+                "DEBUG:dakara_player.media_player.mpv:Callback discarded as an "
+                "error was already captured for this playlist entry",
+            ],
+        )
+
+        # assert the callbacks
+        mpv_player.callbacks["error"].assert_not_called()
+
+        # assert the call
+        mocked_generate_text.assert_not_called()
+        mocked_play.assert_not_called()
 
     @patch.object(MediaPlayerMpvOld, "is_playing_this")
     def test_handle_start_file_transition(self, mocked_is_playing_this):

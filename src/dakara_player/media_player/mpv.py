@@ -576,9 +576,19 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         # handle all errors here
         if intlevel == logging.CRITICAL:
             if self.is_playing_this("song"):
+                assert self.entry is not None
+
+                # this callback is supposed to be called only once per playlist entry
+                if self.entry.error_message is not None:
+                    logger.debug(
+                        "Callback discarded as an error was already captured for this "
+                        "playlist entry"
+                    )
+
+                    return
+
                 logger.error("Unable to play '%s'", self.player.path)
 
-                assert self.entry is not None
                 message = f"Unable to play: {message}"
 
                 self.entry.error_message = message
@@ -587,8 +597,6 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 self.callbacks["error"](self.entry.id, message)
 
                 self.play("error")
-
-                # NOTE this callback is supposed to be called only once
 
                 return
 

@@ -489,12 +489,22 @@ class MediaPlayerVlc(MediaPlayer):
 
         # the current song media has an error, log the error and play the error screen
         if self.is_playing_this("song"):
+            assert self.entry is not None
+
+            # this callback is supposed to be called only once per playlist entry
+            if self.entry.error_message is not None:
+                logger.debug(
+                    "Callback discarded as an error was already captured for this "
+                    "playlist entry"
+                )
+
+                return
+
             media = self.player.get_media()
             assert media is not None
 
             logger.error("Unable to play '%s'", mrl_to_path(media.get_mrl()))
 
-            assert self.entry is not None
             message = "Unable to play"
 
             self.entry.error_message = message
@@ -503,8 +513,6 @@ class MediaPlayerVlc(MediaPlayer):
             self.callbacks["error"](self.entry.id, message)
 
             self.play("error")
-
-            # NOTE this callback is supposed to be called only once
 
             return
 
