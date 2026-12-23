@@ -238,7 +238,7 @@ class MediaPlayerMpvModelTestCase(TestCase):
                 ),
             )
 
-    def set_playlist_entry(self, mpv_player, started=True):
+    def set_playlist_entry(self, mpv_player, started=True, exists=True):
         """Set a playlist entry and make the player play it.
 
         Args:
@@ -246,11 +246,22 @@ class MediaPlayerMpvModelTestCase(TestCase):
             started (bool): If True, make the player play the song.
         """
         mpv_player.entry = self.entry
-        mpv_player.entry.load(
-            {"transition": get_temp_dir() / "transition.png"},
-            {"transition": 2},
-            {"transition": get_temp_dir() / "transition.ass"},
-        )
+        with patch.object(Path, "is_file", return_value=exists, autospec=True):
+            mpv_player.entry.load(
+                {
+                    "error": get_temp_dir() / "error.png",
+                    "transition": get_temp_dir() / "transition.png",
+                    "idle": get_temp_dir() / "idle.png",
+                },
+                {
+                    "error": 5,
+                    "transition": 2,
+                },
+                {
+                    "error": get_temp_dir() / "error.ass",
+                    "transition": get_temp_dir() / "transition.ass",
+                },
+            )
 
         # set media has started
         if started:
@@ -473,15 +484,15 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         mocked_clear_playlist_entry.assert_not_called()
         mpv_player.callbacks["finished"].assert_not_called()
 
-    @patch.object(MediaPlayerMpvOld, "skip")
-    def test_handle_log_message(self, mocked_skip):
+    @patch.object(MediaPlayerMpvOld, "play", autospec=True)
+    @patch.object(MediaPlayerMpvOld, "generate_text", autospec=True)
+    def test_handle_log_messages(self, mocked_generate_text, mocked_play):
         """Test log message callback."""
         # create instance
         mpv_player, _, _ = self.get_instance()
         self.set_playlist_entry(mpv_player)
 
-        # mock the call
-        mpv_player.set_callback("error", MagicMock())
+        self.assertIsNone(mpv_player.entry.error_message)
 
         # call the method
         with (
@@ -507,18 +518,21 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         )
 
         # assert the call
-        mpv_player.callbacks["error"].assert_called_with(
-            self.playlist_entry["id"], "Unable to play current song: error message"
+        mocked_generate_text.assert_called_with(mpv_player, "error")
+        mocked_play.assert_called_with(mpv_player, "error")
+
+        self.assertEqual(
+            mpv_player.entry.error_message, "Unable to play: error message"
         )
-        mocked_skip.assert_called_with()
 
     @patch.object(MediaPlayerMpvOld, "is_playing_this")
     def test_handle_start_file_transition(self, mocked_is_playing_this):
-        """Test start file callback for a transition."""
+        """Test start file callback for a transition screen."""
         # create instance
         mpv_player, (mocked_player, _, _), _ = self.get_instance()
         mpv_player.set_callback("started_transition", MagicMock())
         mpv_player.set_callback("started_song", MagicMock())
+        mpv_player.set_callback("started_error", MagicMock())
         self.set_playlist_entry(mpv_player)
 
         # create mocks
@@ -545,6 +559,7 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
             self.playlist_entry["id"]
         )
         mpv_player.callbacks["started_song"].assert_not_called()
+        mpv_player.callbacks["started_error"].assert_not_called()
 
     @patch.object(MediaPlayerMpvOld, "is_playing_this")
     def test_handle_start_file_song(self, mocked_is_playing_this):
@@ -553,6 +568,7 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         mpv_player, (mocked_player, _, _), _ = self.get_instance()
         mpv_player.set_callback("started_transition", MagicMock())
         mpv_player.set_callback("started_song", MagicMock())
+        mpv_player.set_callback("started_error", MagicMock())
         self.set_playlist_entry(mpv_player)
 
         # create mocks
@@ -579,10 +595,42 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
         mpv_player.callbacks["started_song"].assert_called_with(
             self.playlist_entry["id"]
         )
+        mpv_player.callbacks["started_error"].assert_not_called()
+
+    @patch.object(MediaPlayerMpvOld, "is_playing_this")
+    def test_handle_start_file_error(self, mocked_is_playing_this):
+        """Test start file callback for an error screen."""
+        # create instance
+        mpv_player, (mocked_player, _, _), _ = self.get_instance()
+        mpv_player.set_callback("started_transition", MagicMock())
+        mpv_player.set_callback("started_song", MagicMock())
+        mpv_player.set_callback("started_error", MagicMock())
+        self.set_playlist_entry(mpv_player)
+        mpv_player.entry.error_message = "error message"
+
+        # create mocks
+        mocked_is_playing_this.side_effect = lambda what: what == "error"
+
+        # call the method
+        with self.assertLogs("dakara_player.media_player.mpv", "DEBUG") as logger:
+            mpv_player.handle_start_file({})
+
+        assert_no_errors(mpv_player)
+
+        # assert effect on logs
+        self.assertListEqual(
+            logger.output,
+            [
+                "DEBUG:dakara_player.media_player.mpv:Start file callback called",
+                "INFO:dakara_player.media_player.mpv:Playing error screen for "
+                "'Song title'",
+            ],
+        )
 
         # assert the call
         mpv_player.callbacks["started_transition"].assert_not_called()
-        mpv_player.callbacks["started_song"].assert_called_with(
+        mpv_player.callbacks["started_song"].assert_not_called()
+        mpv_player.callbacks["started_error"].assert_called_with(
             self.playlist_entry["id"]
         )
 
@@ -767,7 +815,7 @@ class MediaPlayerMpvPost0330TestCase(MediaPlayerMpvModelTestCase):
     @patch.object(MediaPlayerMpvPost0330, "clear_playlist_entry")
     @patch.object(MediaPlayerMpvPost0330, "play")
     def test_handle_end_file_transition(self, mocked_play, mocked_clear_playlist_entry):
-        """Test end file callback for after a transition."""
+        """Test end file callback for after a transition screen."""
         # create instance
         mpv_player, (mocked_player, _, _), _ = self.get_instance()
         mpv_player.set_callback("finished", MagicMock())
@@ -801,6 +849,34 @@ class MediaPlayerMpvPost0330TestCase(MediaPlayerMpvModelTestCase):
     @patch.object(MediaPlayerMpvPost0330, "play")
     def test_handle_end_file_song(self, mocked_play, mocked_clear_playlist_entry):
         """Test end file callback for after a song."""
+        # create instance
+        mpv_player, (mocked_player, _, _), _ = self.get_instance()
+        mpv_player.set_callback("finished", MagicMock())
+        self.set_playlist_entry(mpv_player)
+
+        # call the method
+        with self.assertLogs("dakara_player.media_player.mpv", "DEBUG") as logger:
+            mpv_player.handle_end_file(
+                {"event": "end-file", "reason": "eof", "playlist_entry_id": 1}
+            )
+
+        assert_no_errors(mpv_player)
+
+        # assert effect on logs
+        self.assertListEqual(
+            logger.output,
+            ["DEBUG:dakara_player.media_player.mpv:File end callback called"],
+        )
+
+        # assert the call
+        mocked_play.assert_not_called()
+        mocked_clear_playlist_entry.assert_called_with()
+        mpv_player.callbacks["finished"].assert_called_with(self.playlist_entry["id"])
+
+    @patch.object(MediaPlayerMpvPost0330, "clear_playlist_entry")
+    @patch.object(MediaPlayerMpvPost0330, "play")
+    def test_handle_end_file_error(self, mocked_play, mocked_clear_playlist_entry):
+        """Test end file callback for after an error screen."""
         # create instance
         mpv_player, (mocked_player, _, _), _ = self.get_instance()
         mpv_player.set_callback("finished", MagicMock())

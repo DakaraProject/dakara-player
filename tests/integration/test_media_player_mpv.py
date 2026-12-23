@@ -11,6 +11,8 @@ from dakara_base.config import Config
 from func_timeout import func_set_timeout
 
 from dakara_player.media_player.base import (
+    ERROR_BG_NAME,
+    ERROR_TEXT_NAME,
     IDLE_BG_NAME,
     IDLE_TEXT_NAME,
     TRANSITION_BG_NAME,
@@ -109,6 +111,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             self.assertFalse(mpv_player.is_playing_this("idle"))
             self.assertFalse(mpv_player.is_playing_this("transition"))
             self.assertFalse(mpv_player.is_playing_this("song"))
+            self.assertFalse(mpv_player.is_playing_this("error"))
 
     @func_set_timeout(TIMEOUT)
     def test_play_idle(self):
@@ -140,6 +143,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(mpv_player.entry)
@@ -202,6 +206,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # assert the player is playing a song
             self.assertFalse(mpv_player.is_playing_this("transition"))
             self.assertTrue(mpv_player.is_playing_this("song"))
+            self.assertFalse(mpv_player.is_playing_this("error"))
             self.assertFalse(mpv_player.is_playing_this("idle"))
 
             # wait for the media to end
@@ -210,6 +215,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # assert the player is not playing anything
             self.assertFalse(mpv_player.is_playing_this("transition"))
             self.assertFalse(mpv_player.is_playing_this("song"))
+            self.assertFalse(mpv_player.is_playing_this("error"))
             self.assertFalse(mpv_player.is_playing_this("idle"))
 
     @func_set_timeout(TIMEOUT)
@@ -223,6 +229,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(mpv_player.entry)
@@ -264,6 +271,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(mpv_player.entry)
@@ -290,6 +298,68 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             mpv_player.callbacks["started_song"].assert_called_with(
                 self.playlist_entry1["id"]
             )
+
+    @func_set_timeout(TIMEOUT)
+    def test_play_playlist_entry_not_found(self):
+        """Test to play a playlist entry with a non-existent song file.
+
+        First, the transition screen is played, then the error screen.
+        """
+        with self.get_instance() as (mpv_player, temp, _):
+            # mock the callbacks
+            mpv_player.set_callback("started_transition", MagicMock())
+            mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
+            mpv_player.set_callback("error", MagicMock())
+
+            # pre assertions
+            self.assertIsNone(mpv_player.entry)
+            self.assertIsNone(mpv_player.player.path)
+
+            # set playlist entry
+            mpv_player.set_playlist_entry(self.playlist_entry4, autoplay=False)
+            self.assertIsNotNone(mpv_player.entry.error_message)
+
+            # start playing
+            mpv_player.play("transition")
+
+            # wait for the transition screen to start
+            self.wait_is_playing(mpv_player, "transition")
+
+            # wait for the media to start
+            self.wait_is_playing(mpv_player, "error")
+
+            # post assertions for error screen
+            self.assertIsNotNone(mpv_player.entry)
+
+            # check media
+            self.assertIsNotNone(mpv_player.player.path)
+            self.assertEqual(mpv_player.player.path, str(temp / ERROR_BG_NAME))
+
+            # check there is no audio track
+            self.assertFalse(mpv_player.player.audio)
+
+            # check which subtitle file is read
+            self.assertListEqual(
+                mpv_player.player.sub_files, [str(temp / ERROR_TEXT_NAME)]
+            )
+
+            # assert the callbacks
+            mpv_player.callbacks["started_error"].assert_called_with(
+                self.playlist_entry4["id"]
+            )
+            mpv_player.callbacks["error"].assert_called_with(
+                self.playlist_entry4["id"], "File not found"
+            )
+
+            # wait for the media to end
+            self.wait(mpv_player, lambda: not mpv_player.is_playing())
+
+            # assert the player is not playing anything
+            self.assertFalse(mpv_player.is_playing_this("transition"))
+            self.assertFalse(mpv_player.is_playing_this("song"))
+            self.assertFalse(mpv_player.is_playing_this("error"))
+            self.assertFalse(mpv_player.is_playing_this("idle"))
 
     @func_set_timeout(TIMEOUT)
     def test_pause(self):
@@ -409,6 +479,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
             mpv_player.set_callback("updated_timing", MagicMock())
 
@@ -453,6 +524,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -507,6 +579,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -554,6 +627,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
             mpv_player.set_callback("pause", MagicMock())
             mpv_player.set_callback("resumed", MagicMock())
@@ -619,6 +693,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
             mpv_player.set_callback("pause", MagicMock())
             mpv_player.set_callback("resumed", MagicMock())
@@ -671,6 +746,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -702,12 +778,61 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             self.assertEqual(mpv_player.player.path, str(self.song2_path))
 
     @func_set_timeout(TIMEOUT)
+    def test_skip_error(self):
+        """Test to skip a playlist entry error screen."""
+        with self.get_instance() as (mpv_player, _, _):
+            # mock the callbacks
+            mpv_player.set_callback("started_transition", MagicMock())
+            mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
+            mpv_player.set_callback("finished", MagicMock())
+
+            # pre assertions
+            self.assertIsNone(mpv_player.entry)
+            self.assertIsNone(mpv_player.player.path)
+
+            # request initial playlist entry to play
+            mpv_player.set_playlist_entry(self.playlist_entry4)
+
+            # wait for the error screen to start
+            self.wait_is_playing(mpv_player, "error")
+
+            # request first playlist entry to stop
+            mpv_player.skip()
+
+            # check skip flag
+            self.assertTrue(mpv_player.player_data["skip"])
+
+            # check the song is stopped accordingly
+            self.assertIsNone(mpv_player.entry)
+            mpv_player.callbacks["finished"].assert_called_with(
+                self.playlist_entry4["id"]
+            )
+
+            # request second playlist entry to play
+            mpv_player.set_playlist_entry(self.playlist_entry2)
+
+            # wait for the media to start
+            self.wait_is_playing(mpv_player, "song")
+
+            # post assertions for song
+            self.assertIsNotNone(mpv_player.entry)
+
+            # check media
+            self.assertIsNotNone(mpv_player.player.path)
+            self.assertEqual(mpv_player.player.path, str(self.song2_path))
+
+            # check skip flag
+            self.assertFalse(mpv_player.player_data["skip"])
+
+    @func_set_timeout(TIMEOUT)
     def test_skip_idle(self):
         """Test to play a playlist entry after idle screen."""
         with self.get_instance() as (mpv_player, _, _):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -749,6 +874,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("updated_timing", MagicMock())
 
             # pre assertions
@@ -795,6 +921,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(mpv_player.entry)
@@ -828,6 +955,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("updated_timing", MagicMock())
 
             # pre assertions
@@ -874,6 +1002,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -904,6 +1033,7 @@ class MediaPlayerMpvIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             mpv_player.set_callback("started_transition", MagicMock())
             mpv_player.set_callback("started_song", MagicMock())
+            mpv_player.set_callback("started_error", MagicMock())
             mpv_player.set_callback("finished", MagicMock())
             mpv_player.set_callback("pause", MagicMock())
             mpv_player.set_callback("resumed", MagicMock())

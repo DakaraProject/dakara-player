@@ -65,7 +65,7 @@ class DakaraManagerTestCase(TestCase):
         self.client_http.put_status_finished.assert_called_once_with(999)
 
     def test_handle_started_transition(self):
-        """Test the callback called on transition start."""
+        """Test the callback called on transition screen start."""
         # call the method
         self.dakara_manager.handle_started_transition(999)
 
@@ -79,6 +79,14 @@ class DakaraManagerTestCase(TestCase):
 
         # call assertions
         self.client_http.put_status_started_song.assert_called_once_with(999)
+
+    def test_handle_started_error(self):
+        """Test the callback called on error screen start."""
+        # call the method
+        self.dakara_manager.handle_started_error(999)
+
+        # call assertions
+        self.client_http.put_status_started_error.assert_called_once_with(999)
 
     def test_handle_could_not_play(self):
         """Test the callback called when a playlist entry could not play."""

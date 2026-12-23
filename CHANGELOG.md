@@ -31,6 +31,10 @@
 
 ## Unreleased
 
+### Added
+
+- Display an error screen if a song cannot play.
+
 ### Fixed
 
 - Fixed a crash when accessing VLC media metadata if one slot contains unexpected non-null values.

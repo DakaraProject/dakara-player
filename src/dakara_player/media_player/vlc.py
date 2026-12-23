@@ -16,6 +16,7 @@ from packaging.version import Version, parse
 from dakara_player.media_player.base import (
     InvalidStateError,
     MediaPlayer,
+    MediaPlayerItemError,
     MediaPlayerItemIdle,
     MediaPlayerItemSong,
     MediaPlayerItemTransition,
@@ -285,8 +286,21 @@ class MediaPlayerVlc(MediaPlayer):
             )
             media = get_transition_media(item_transition, self.media_parameters)
 
+        elif what == "error":
+            assert self.entry is not None
+            item_error = cast(MediaPlayerItemError, self.entry.items["error"])
+            media = get_error_media(item_error, self.media_parameters)
+
         elif what == "song":
             assert self.entry is not None
+
+            # if an error has been reported (most likely, the media file
+            # doesn't exist), play the error screen instead
+            if self.entry.error_message:
+                self.play("error")
+
+                return
+
             item_song = cast(MediaPlayerItemSong, self.entry.items["song"])
             media = get_song_media(item_song, self.media_parameters)
 
@@ -296,7 +310,7 @@ class MediaPlayerVlc(MediaPlayer):
         self.player.set_media(media)
         self.player.play()
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def pause(self) -> None:
         """Request VLC to pause.
 
@@ -310,7 +324,7 @@ class MediaPlayerVlc(MediaPlayer):
         logger.info("Setting pause")
         self.player.pause()
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def resume(self) -> None:
         """Request VLC to resume playing.
 
@@ -335,7 +349,7 @@ class MediaPlayerVlc(MediaPlayer):
         assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
@@ -413,6 +427,8 @@ class MediaPlayerVlc(MediaPlayer):
             - A transition screen ends, leading to playing the actual song;
             - A song ends normally, leading to calling the callback
                 `callbacks["finished"]`;
+            - An error screen ends, leading to calling the callback
+                `callbacks["finished"]`;
             - An idle screen ends, leading to reloop it.
 
         A new thread is created in any case.
@@ -435,8 +451,9 @@ class MediaPlayerVlc(MediaPlayer):
 
             return
 
-        # the song has finished, so clean memory and call the according callback
-        if self.is_playing_this("song"):
+        # the song has finished, or the error screen has finished, so clean
+        # memory and call the according callback
+        if self.is_playing_this("song") or self.is_playing_this("error"):
             assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
@@ -459,23 +476,32 @@ class MediaPlayerVlc(MediaPlayer):
         """Callback called when error occurs
 
         There is no way to capture error message, so only a generic error
-        message is provided. Call the callbacks `callbacks["finished"]` and
-        `callbacks["error"]`
+        message is provided. Request to play an error screen and report the
+        error.
 
         Args:
             event: VLC event object.
         """
-        logger.debug("Error callback called")
+        logger.debug("Encountered error callback called")
 
-        # the current song media has an error, skip the song, log the error and
-        # call error callback
+        # the current song media has an error, log the error and play the error screen
         if self.is_playing_this("song"):
             media = self.player.get_media()
             assert media is not None
+
             logger.error("Unable to play '%s'", mrl_to_path(media.get_mrl()))
+
             assert self.entry is not None
-            self.callbacks["error"](self.entry.id, "Unable to play current song")
-            self.skip()
+            message = "Unable to play"
+
+            self.entry.error_message = message
+            self.generate_text("error")
+
+            self.callbacks["error"](self.entry.id, message)
+
+            self.play("error")
+
+            # NOTE this callback is supposed to be called only once
 
             return
 
@@ -489,6 +515,7 @@ class MediaPlayerVlc(MediaPlayer):
             - The player resumes from pause;
             - A transition screen starts;
             - A song starts, leading to set the requested audio track to play;
+            - An error screen starts;
             - An idle screen starts.
 
         Args:
@@ -508,7 +535,9 @@ class MediaPlayerVlc(MediaPlayer):
         # we rely on a specific flag stored in the media metadata which is set
         # to True when the corresponding media starts
         if (
-            self.is_playing_this("transition") or self.is_playing_this("song")
+            self.is_playing_this("transition")
+            or self.is_playing_this("song")
+            or self.is_playing_this("error")
         ) and get_metadata(media)["started"]:
             assert self.entry is not None
             self.callbacks["resumed"](self.entry.id, self.get_timing())
@@ -543,6 +572,15 @@ class MediaPlayerVlc(MediaPlayer):
                     media.get_mrl()
                 ),  # print what the player is currently playing
             )
+
+            return
+
+        # the error screen starts to play
+        if self.is_playing_this("error"):
+            assert self.entry is not None
+            self.callbacks["started_error"](self.entry.id)
+            update_metadata(media, {"started": True})
+            logger.info("Playing error screen for '%s'", self.entry.title)
 
             return
 
@@ -776,6 +814,31 @@ def get_song_media(song: MediaPlayerItemSong, media_parameters: list[str]) -> vl
 
     elif song.instrumental_track is not None:
         set_instrumental_track(song, media)
+
+    return media
+
+
+def get_error_media(
+    error: MediaPlayerItemError, media_parameters: list[str]
+) -> vlc.Media:
+    """Create an error screen media for VLC.
+
+    Args:
+        error: Error item that contains all data.
+        media_parameters: Media parameters to pass to VLC. Must be in the form
+            `option=value` (without the leading `--`).
+
+    Returns:
+        VLC media for the transition.
+    """
+    media = vlc.Media(
+        error.path.as_uri(),
+        *media_parameters,
+        f"image-duration={error.duration}",
+        f"sub-file={error.subtitle_path}",
+        "no-sub-autodetect-file",
+    )
+    set_metadata(media, {"type": "error", "started": False})
 
     return media
 

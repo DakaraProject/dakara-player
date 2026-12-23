@@ -235,7 +235,11 @@ class TextGeneratorIntegrationTestCase(TestCase):
         # create text generator object
         self.text_generator = TextGenerator(
             package="dakara_player.resources.templates",
-            filenames={"idle": "idle.ass", "transition": "transition.ass"},
+            filenames={
+                "idle": "idle.ass",
+                "transition": "transition.ass",
+                "error": "error.ass",
+            },
         )
         self.text_generator.load()
 
@@ -251,7 +255,11 @@ class TextGeneratorIntegrationTestCase(TestCase):
             text_generator = TextGenerator(
                 package="dakara_player.resources.templates",
                 directory=temp,
-                filenames={"idle": "idle.ass", "transition": "transition.ass"},
+                filenames={
+                    "idle": "idle.ass",
+                    "transition": "transition.ass",
+                    "error": "error.ass",
+                },
             )
 
             # call the method
@@ -261,8 +269,10 @@ class TextGeneratorIntegrationTestCase(TestCase):
             loader_custom, loader_default = text_generator.environment.loader.loaders
             self.assertNotIn("idle.ass", loader_custom.list_templates())
             self.assertNotIn("transition.ass", loader_custom.list_templates())
+            self.assertNotIn("error.ass", loader_custom.list_templates())
             self.assertIn("idle.ass", loader_default.list_templates())
             self.assertIn("transition.ass", loader_default.list_templates())
+            self.assertIn("error.ass", loader_default.list_templates())
 
     def test_load_templates_custom(self):
         """Test to load custom templates using an existing directory."""
@@ -280,11 +290,20 @@ class TextGeneratorIntegrationTestCase(TestCase):
             ) as file:
                 copy(file, temp)
 
+            with as_file(
+                files("dakara_player.resources.templates").joinpath("error.ass")
+            ) as file:
+                copy(file, temp)
+
             # create object
             text_generator = TextGenerator(
                 package="dakara_player.resources.templates",
                 directory=temp,
-                filenames={"idle": "idle.ass", "transition": "transition.ass"},
+                filenames={
+                    "idle": "idle.ass",
+                    "transition": "transition.ass",
+                    "error": "error.ass",
+                },
             )
 
             # call the method
@@ -294,6 +313,7 @@ class TextGeneratorIntegrationTestCase(TestCase):
             loader_custom, loader_default = text_generator.environment.loader.loaders
             self.assertIn("idle.ass", loader_custom.list_templates())
             self.assertIn("transition.ass", loader_custom.list_templates())
+            self.assertIn("error.ass", loader_custom.list_templates())
 
     def test_get_idle_text(self):
         """Test the generation of an idle text."""
@@ -316,6 +336,18 @@ class TextGeneratorIntegrationTestCase(TestCase):
         with as_file(files("tests.resources").joinpath("transition.ass")) as file:
             transition_text_content = file.read_text(encoding="utf8")
             self.assertEqual(transition_text_content.rstrip(), result.rstrip())
+
+    def test_get_error_text(self):
+        """Test the generation of an error text."""
+        # call method
+        result = self.text_generator.get_text(
+            "error", {"playlist_entry": self.playlist_entry, "message": "Error message"}
+        )
+
+        # check file content
+        with as_file(files("tests.resources").joinpath("error.ass")) as file:
+            error_text_content = file.read_text(encoding="utf8")
+            self.assertEqual(error_text_content.rstrip(), result.rstrip())
 
 
 class SeparatePackageLastDirectoryTestCase(TestCase):

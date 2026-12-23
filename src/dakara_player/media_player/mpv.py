@@ -17,6 +17,7 @@ from packaging.version import Version, parse
 from dakara_player.media_player.base import (
     InvalidStateError,
     MediaPlayer,
+    MediaPlayerItemError,
     MediaPlayerItemIdle,
     MediaPlayerItemSong,
     MediaPlayerItemTransition,
@@ -286,11 +287,13 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         media_raw = playlist[0].get("filename")
 
+        # if no media is in the player
         if media_raw is None:
             return False
 
         media_path = Path(media_raw)
 
+        # if the idle screen is checked
         if what == "idle":
             assert self.idle_item is not None
             return media_path == self.idle_item.path
@@ -365,8 +368,21 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             )
             data = get_transition_data(item_transition)
 
+        elif what == "error":
+            assert self.entry is not None
+            item_error = cast(MediaPlayerItemError, self.entry.items["error"])
+            data = get_error_data(item_error)
+
         elif what == "song":
             assert self.entry is not None
+
+            # if an error has been reported (most likely, the media file
+            # doesn't exist), play the error screen instead
+            if self.entry.error_message:
+                self.play("error")
+
+                return
+
             item_song = cast(MediaPlayerItemSong, self.entry.items["song"])
             data = get_song_data(item_song)
 
@@ -375,7 +391,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
         self.set_player_from_dict(data)
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def pause(self) -> None:
         """Request mpv to pause or unpause.
 
@@ -389,7 +405,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         logger.info("Setting pause")
         self.player.pause = True
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def resume(self) -> None:
         """Request mpv to resume playing.
 
@@ -414,7 +430,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         assert self.entry is not None
         self.callbacks["updated_timing"](self.entry.id, self.get_timing())
 
-    @on_playing_this(["transition", "song"])
+    @on_playing_this(["transition", "song", "error"])
     def skip(self, no_callback: bool = False) -> None:
         """Request to skip the current media.
 
@@ -495,6 +511,8 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
             - A transition screen ends, leading to playing the actual song;
             - A song ends normally, leading to calling the callback
                 `callbacks["finished"]`;
+            - An error screen ends, leading to calling the callback
+                `callbacks["finished"]`;
             - A song ends because it has been skipped, this case is ignored.
 
         Args:
@@ -523,8 +541,9 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
 
             return
 
-        # the song has finished, so clean memory and call the according callback
-        if self.is_playing_this("song"):
+        # the song has finished or the error screen has finished, so clean
+        # memory and call the according callback
+        if self.is_playing_this("song") or self.is_playing_this("error"):
             assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
@@ -540,8 +559,8 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         """Callback called when a log message occurs.
 
         Direct the message to the logger for Dakara Player. If the level is
-        "fatal" or higher, call the callback `callbacks["error"]` and skip the
-        media.
+        "fatal" or higher, request to play an error screen and report the
+        error.
 
         Args:
             loglevel: Level of the log message.
@@ -557,13 +576,21 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         # handle all errors here
         if intlevel == logging.CRITICAL:
             if self.is_playing_this("song"):
-                assert self.entry is not None
                 logger.error("Unable to play '%s'", self.player.path)
-                self.callbacks["error"](
-                    self.entry.id,
-                    "Unable to play current song: {}".format(message),
-                )
-                self.skip()
+
+                assert self.entry is not None
+                message = f"Unable to play: {message}"
+
+                self.entry.error_message = message
+                self.generate_text("error")
+
+                self.callbacks["error"](self.entry.id, message)
+
+                self.play("error")
+
+                # NOTE this callback is supposed to be called only once
+
+                return
 
     @safe
     def handle_start_file(self, event: dict[str, Any]) -> None:
@@ -572,6 +599,7 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
         This happens when:
             - A transition screen starts;
             - A song starts;
+            - An error screen starts;
             - A idle screen starts.
 
         Args:
@@ -600,6 +628,14 @@ class MediaPlayerMpvOld(MediaPlayerMpv):
                 self.entry.title,
                 self.player.path,  # print what the player is currently playing
             )
+
+            return
+
+        # the error screen starts to play
+        if self.is_playing_this("error"):
+            assert self.entry is not None
+            self.callbacks["started_error"](self.entry.id)
+            logger.info("Playing error screen for '%s'", self.entry.title)
 
             return
 
@@ -743,6 +779,8 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
             - A transition screen ends, leading to playing the actual song;
             - A song ends normally, leading to calling the callback
                 `callbacks["finished"]`;
+            - An error screen ends, leading to calling the callback
+                `callbacks["finished"]`;
             - A song ends because it has been skipped, this case is ignored.
 
         Args:
@@ -771,8 +809,9 @@ class MediaPlayerMpvPost0330(MediaPlayerMpvOld):
 
             return
 
-        # the song has finished, so clean memory and call the according callback
-        if self.was_playing_this("song", id):
+        # the song has finished or the error screen has finished, so clean
+        # memory and call the according callback
+        if self.was_playing_this("song", id) or self.was_playing_this("error", id):
             assert self.entry is not None
             playlist_entry_id = self.entry.id
             self.clear_playlist_entry()
@@ -915,6 +954,24 @@ def get_song_data(
         data["audio"] = song.instrumental_track + 1
 
     return data
+
+
+def get_error_data(
+    error: MediaPlayerItemError,
+) -> dict[str, str | list[str] | int]:
+    """Create error data for Mpv.
+
+    Args:
+        Error item that contains all data.
+
+    Returns:
+        Mpv data for the error.
+    """
+    return {
+        "play": str(error.path),
+        "sub_files": [str(error.subtitle_path)],
+        "end": str(error.duration),
+    }
 
 
 def get_idle_data(

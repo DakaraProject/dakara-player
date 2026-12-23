@@ -25,6 +25,7 @@ def playlist_entry():
 @pytest.fixture
 def backgrounds():
     return {
+        "error": get_temp_dir() / "error.png",
         "transition": get_temp_dir() / "transition.png",
         "idle": get_temp_dir() / "idle.png",
     }
@@ -32,12 +33,16 @@ def backgrounds():
 
 @pytest.fixture
 def durations():
-    return {"transition": 10}
+    return {
+        "error": 10,
+        "transition": 10,
+    }
 
 
 @pytest.fixture
 def text_screens():
     return {
+        "error": get_temp_dir() / "error.ass",
         "transition": get_temp_dir() / "transition.ass",
         "idle": get_temp_dir() / "idle.ass",
     }
