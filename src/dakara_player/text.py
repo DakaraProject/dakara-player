@@ -36,14 +36,15 @@ logger = logging.getLogger(__name__)
 class TextGenerator:
     """Generator for text screens.
 
-    It populates text contents that are used for idle or transition screens. It
-    uses Jinja under the hood, and can use templates from a custom directory,
-    or from a fallback package.
+    It populates text contents that are used for idle, transition, or error
+    screens. It uses Jinja under the hood, and can use templates from a custom
+    directory, or from a fallback package.
 
     By instance, let's say you have the following directory structure:
 
     - `dakara_player.resources.templates` (package)
         - `idle.ass`
+        - `error.ass`
         - `transition.ass`
     - `/directory/custom`
         - `transition.ass`

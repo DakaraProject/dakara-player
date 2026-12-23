@@ -92,7 +92,8 @@ class HTTPClientDakara(HTTPClient):
         assert playlist_entry_id is not None, "Entry with ID None is invalid"
 
         logger.debug(
-            "Telling the server that the transition of playlist entry %i has started",
+            "Telling the server that the transition screen of playlist entry %i "
+            "has started",
             playlist_entry_id,
         )
 
@@ -103,7 +104,8 @@ class HTTPClientDakara(HTTPClient):
                 "playlist_entry_id": playlist_entry_id,
             },
             message_on_error=(
-                "Unable to report that the transition of a playlist entry has started"
+                "Unable to report that the transition screen of a playlist "
+                "entry has started"
             ),
         )
 
@@ -133,8 +135,8 @@ class HTTPClientDakara(HTTPClient):
         )
 
     @authenticated
-    def put_status_could_not_play(self, playlist_entry_id: int) -> None:
-        """Report that a playlist entry could not play.
+    def put_status_started_error(self, playlist_entry_id: int) -> None:
+        """Report that the error screen of a playlist entry has started.
 
         Args:
             playlist_entry_id: ID of the playlist entry. Must not be `None`.
@@ -145,14 +147,21 @@ class HTTPClientDakara(HTTPClient):
         assert playlist_entry_id is not None, "Entry with ID None is invalid"
 
         logger.debug(
-            "Telling the server that the playlist entry %i could not play",
+            "Telling the server that the error screen of playlist entry %i has "
+            "started",
             playlist_entry_id,
         )
 
         self.put(
             endpoint="playlist/player/status/",
-            data={"event": "could_not_play", "playlist_entry_id": playlist_entry_id},
-            message_on_error="Unable to report that playlist entry could not play",
+            data={
+                "event": "started_error",
+                "playlist_entry_id": playlist_entry_id,
+            },
+            message_on_error=(
+                "Unable to report that the error screen of a playlist entry "
+                "has started"
+            ),
         )
 
     @authenticated

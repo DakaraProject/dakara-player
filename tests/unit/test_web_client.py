@@ -106,7 +106,7 @@ class HTTPClientDakaraTestCase(TestCase):
 
     @patch.object(HTTPClientDakara, "put")
     def test_put_status_started_transition_successful(self, mocked_put):
-        """Test to report that a playlist entry transition started."""
+        """Test to report that a playlist entry transition screen started."""
         # call the method
         with self.assertLogs("dakara_player.web_client", "DEBUG") as logger:
             self.http_client.put_status_started_transition(42)
@@ -116,8 +116,8 @@ class HTTPClientDakaraTestCase(TestCase):
             logger.output,
             [
                 "DEBUG:dakara_player.web_client:"
-                "Telling the server that the transition of playlist entry "
-                "42 has started"
+                "Telling the server that the transition screen of playlist "
+                "entry 42 has started"
             ],
         )
 
@@ -126,13 +126,15 @@ class HTTPClientDakaraTestCase(TestCase):
             endpoint="playlist/player/status/",
             data={"event": "started_transition", "playlist_entry_id": 42},
             message_on_error=(
-                "Unable to report that the transition of a playlist entry has started"
+                "Unable to report that the transition screen of a playlist "
+                "entry has started"
             ),
         )
 
     @patch.object(HTTPClientDakara, "put")
     def test_put_status_started_transition_failed(self, mocked_put):
-        """Test to report that an invalid playlist entry transition started."""
+        """Test to report that an invalid playlist entry transition screen
+        started."""
         # call the method
         with self.assertRaises(AssertionError):
             self.http_client.put_status_started_transition(None)
@@ -176,34 +178,38 @@ class HTTPClientDakaraTestCase(TestCase):
         mocked_put.assert_not_called()
 
     @patch.object(HTTPClientDakara, "put")
-    def test_put_status_could_not_play_successful(self, mocked_put):
-        """Test to report that a playlist entry could not be played."""
+    def test_put_status_started_error_successful(self, mocked_put):
+        """Test to report that a playlist entry error screen started."""
         # call the method
         with self.assertLogs("dakara_player.web_client", "DEBUG") as logger:
-            self.http_client.put_status_could_not_play(42)
+            self.http_client.put_status_started_error(42)
 
         # assert the effect on logs
         self.assertListEqual(
             logger.output,
             [
                 "DEBUG:dakara_player.web_client:"
-                "Telling the server that the playlist entry 42 could not play"
+                "Telling the server that the error screen of playlist entry 42 "
+                "has started"
             ],
         )
 
         # assert the call
         mocked_put.assert_called_with(
             endpoint="playlist/player/status/",
-            data={"event": "could_not_play", "playlist_entry_id": 42},
-            message_on_error="Unable to report that playlist entry could not play",
+            data={"event": "started_error", "playlist_entry_id": 42},
+            message_on_error=(
+                "Unable to report that the error screen of a playlist entry has "
+                "started"
+            ),
         )
 
     @patch.object(HTTPClientDakara, "put")
-    def test_put_status_could_not_play_failed(self, mocked_put):
-        """Test to report that an invalid playlist entry could not be played."""
+    def test_put_status_started_error_failed(self, mocked_put):
+        """Test to report that an invalid playlist entry error screen started."""
         # call the method
         with self.assertRaises(AssertionError):
-            self.http_client.put_status_could_not_play(None)
+            self.http_client.put_status_started_error(None)
 
         # assert the call
         mocked_put.assert_not_called()

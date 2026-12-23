@@ -28,6 +28,15 @@ TRANSITION_TEXT_NAME = "transition.ass"
 TRANSITION_DURATION = 5
 """Duration of the transition screen."""
 
+ERROR_BG_NAME = "error.png"
+"""Name of the error screen background file."""
+
+ERROR_TEXT_NAME = "error.ass"
+"""Name of the error screen subtitle file."""
+
+ERROR_DURATION = 5
+"""Duration of the error screen."""
+
 IDLE_BG_NAME = "idle.png"
 """Name of the idle screen background file."""
 
@@ -131,6 +140,7 @@ class MediaPlayer(Worker, ABC):
             "transition": config_durations.get(
                 "transition_duration", TRANSITION_DURATION
             ),
+            "error": config_durations.get("error_duration", ERROR_DURATION),
             "rewind_fast_forward": config_durations.get(
                 "rewind_fast_forward_duration", REWIND_FAST_FORWARD_DURATION
             ),
@@ -140,6 +150,7 @@ class MediaPlayer(Worker, ABC):
         self.text_paths = {
             "idle": self.tempdir / IDLE_TEXT_NAME,
             "transition": self.tempdir / TRANSITION_TEXT_NAME,
+            "error": self.tempdir / ERROR_TEXT_NAME,
         }
 
         # set text generator
@@ -151,6 +162,7 @@ class MediaPlayer(Worker, ABC):
                 "transition": config_texts.get(
                     "transition_template_name", TRANSITION_TEXT_NAME
                 ),
+                "error": config_texts.get("error_template_name", ERROR_TEXT_NAME),
                 "idle": config_texts.get("idle_template_name", IDLE_TEXT_NAME),
             },
         )
@@ -165,6 +177,7 @@ class MediaPlayer(Worker, ABC):
                 "transition": config_backgrounds.get(
                     "transition_background_name", TRANSITION_BG_NAME
                 ),
+                "error": config_backgrounds.get("error_background_name", ERROR_BG_NAME),
                 "idle": config_backgrounds.get("idle_background_name", IDLE_BG_NAME),
             },
         )
@@ -393,13 +406,6 @@ class MediaPlayer(Worker, ABC):
         entry = MediaPlayerEntry(self.kara_folder_path, playlist_entry)
         entry.load(self.background_loader.backgrounds, self.durations, self.text_paths)
 
-        # XXX should be done later
-        if not entry.items["song"].path.is_file():
-            logger.error("File not found '%s'", entry.items["song"].path)
-            self.callbacks["error"](entry.id, "File not found")
-            self.callbacks["could_not_play"](entry.id)
-            return
-
         self.entry = entry
         self.generate_text("transition")
 
@@ -408,6 +414,11 @@ class MediaPlayer(Worker, ABC):
         # start playing transition right away if requested
         if autoplay:
             self.play("transition")
+
+        # generate error screen text and notify server immediately if needed
+        if entry.error_message:
+            self.generate_text("error")
+            self.callbacks["error"](entry.id, entry.error_message)
 
     def set_playlist_entry_player(self, playlist_entry: PlaylistEntryType) -> None:
         """Prepare player for new playlist entry.
@@ -449,7 +460,6 @@ class MediaPlayer(Worker, ABC):
         """Set dummy callbacks that have to be defined externally."""
         self.set_callback("started_transition", lambda playlist_entry_id: None)
         self.set_callback("started_song", lambda playlist_entry_id: None)
-        self.set_callback("could_not_play", lambda playlist_entry_id: None)
         self.set_callback("finished", lambda playlist_entry_id: None)
         self.set_callback("paused", lambda playlist_entry_id, timing: None)
         self.set_callback("resumed", lambda playlist_entry_id, timing: None)
@@ -516,6 +526,16 @@ class MediaPlayer(Worker, ABC):
                 {
                     "playlist_entry": self.entry.playlist_entry,
                     "fade_in": kwargs.get("fade_in", True),
+                },
+            )
+
+        elif what == "error":
+            assert self.entry is not None
+            text = self.text_generator.get_text(
+                "error",
+                {
+                    "playlist_entry": self.entry.playlist_entry,
+                    "message": self.entry.error_message,
                 },
             )
 
@@ -591,6 +611,17 @@ class MediaPlayerItemSong(MediaPlayerItem):
 
 
 @dataclass
+class MediaPlayerItemError(MediaPlayerItem):
+    """Media item for error screen."""
+
+    subtitle_path: Path
+    """Absolute path of the screen text file."""
+
+    duration: int
+    """Duration of the error screen."""
+
+
+@dataclass
 class MediaPlayerEntry:
     """Player-agnostic representation of items to play associated with a playlist entry.
 
@@ -607,23 +638,35 @@ class MediaPlayerEntry:
     items: dict[str, MediaPlayerItem] = field(init=False, default_factory=dict)
     """Items associated with the playlist entry."""
 
+    error_message: str | None = field(init=False, default=None)
+    """Error message if any error has been encountered."""
+
     def load(
         self,
         backgrounds: dict[str, Path],
         durations: dict[str, int],
         text_paths: dict[str, Path],
     ) -> None:
-        """Populate items, which may cause side-effects.
+        """Populate items, which may cause side-effects, and check if the song
+        exists.
 
         Args:
             backgrounds: Background file absolute paths.
             durations: Durations.
             text_paths: Text screen file absolute paths.
         """
+        # populate items
         self.items = {
             "transition": self.get_transition(backgrounds, durations, text_paths),
             "song": self.get_song(),
+            "error": self.get_error(backgrounds, durations, text_paths),
         }
+
+        # check song exists
+        song_path = self.items["song"].path
+        if not song_path.is_file():
+            logger.error("File not found '%s'", song_path)
+            self.error_message = "File not found"
 
     @property
     def id(self) -> int:
@@ -753,6 +796,32 @@ class MediaPlayerEntry:
             return audio_id
 
         return None
+
+    def get_error(
+        self,
+        backgrounds: dict[str, Path],
+        durations: dict[str, int],
+        text_paths: dict[str, Path],
+    ) -> MediaPlayerItemError:
+        """Create an error screen item.
+
+        Args:
+            backgrounds: Background file absolute paths.
+            durations: Durations.
+            text_paths: Text screen file absolute paths.
+
+        Returns:
+            Error screen item.
+        """
+        error = MediaPlayerItemError(
+            path=backgrounds["error"],
+            subtitle_path=text_paths["error"],
+            duration=durations["error"],
+        )
+
+        logger.debug("Setting up error screen for '%s' (%s)", self.title, error.path)
+
+        return error
 
 
 @dataclass

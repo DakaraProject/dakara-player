@@ -10,7 +10,11 @@ import pytest
 from dakara_base.config import Config
 from func_timeout import func_set_timeout
 
-from dakara_player.media_player.base import IDLE_BG_NAME, TRANSITION_BG_NAME
+from dakara_player.media_player.base import (
+    ERROR_BG_NAME,
+    IDLE_BG_NAME,
+    TRANSITION_BG_NAME,
+)
 from dakara_player.media_player.vlc import (
     METADATA_KEYS_COUNT,
     MediaPlayerVlc,
@@ -124,6 +128,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             self.assertFalse(vlc_player.is_playing_this("idle"))
             self.assertFalse(vlc_player.is_playing_this("transition"))
             self.assertFalse(vlc_player.is_playing_this("song"))
+            self.assertFalse(vlc_player.is_playing_this("error"))
 
     @func_set_timeout(TIMEOUT)
     def test_play_idle(self):
@@ -160,6 +165,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(vlc_player.entry)
@@ -199,6 +205,9 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
                 self.playlist_entry1["id"]
             )
 
+            # check timing is always 0
+            self.assertEqual(vlc_player.get_timing(), 0)
+
             # wait for the media to start
             self.wait_is_playing(vlc_player, "song")
 
@@ -225,6 +234,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # assert the player is playing a song
             self.assertFalse(vlc_player.is_playing_this("transition"))
             self.assertTrue(vlc_player.is_playing_this("song"))
+            self.assertFalse(vlc_player.is_playing_this("error"))
             self.assertFalse(vlc_player.is_playing_this("idle"))
 
             # wait for the media to end
@@ -233,6 +243,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # assert the player is not playing anything
             self.assertFalse(vlc_player.is_playing_this("transition"))
             self.assertFalse(vlc_player.is_playing_this("song"))
+            self.assertFalse(vlc_player.is_playing_this("error"))
             self.assertFalse(vlc_player.is_playing_this("idle"))
 
     @func_set_timeout(TIMEOUT)
@@ -246,6 +257,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(vlc_player.entry)
@@ -293,6 +305,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(vlc_player.entry)
@@ -340,6 +353,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(vlc_player.entry)
@@ -371,6 +385,73 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             vlc_player.callbacks["started_song"].assert_called_with(
                 self.playlist_entry1["id"]
             )
+
+    @func_set_timeout(TIMEOUT)
+    def test_play_playlist_entry_not_found(self):
+        """Test to play a playlist entry with a non-existent song file.
+
+        First, the transition screen is played, then the error screen.
+        """
+        with self.get_instance() as (vlc_player, temp, _):
+            # mock the callbacks
+            vlc_player.set_callback("started_transition", MagicMock())
+            vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
+            vlc_player.set_callback("error", MagicMock())
+
+            # pre assertions
+            self.assertIsNone(vlc_player.entry)
+            self.assertIsNone(vlc_player.player.get_media())
+            self.assertEqual(vlc_player.player.get_state(), vlc.State.NothingSpecial)
+
+            # set playlist entry
+            vlc_player.set_playlist_entry(self.playlist_entry4, autoplay=False)
+            self.assertIsNotNone(vlc_player.entry.error_message)
+
+            # start playing
+            vlc_player.play("transition")
+
+            # wait for the transition screen to start
+            self.wait_is_playing(vlc_player, "transition")
+
+            # wait for the error screen to start
+            self.wait_is_playing(vlc_player, "error")
+
+            # post assertions for error screen
+            self.assertEqual(vlc_player.player.get_state(), vlc.State.Playing)
+            self.assertIsNotNone(vlc_player.entry)
+
+            # check media exists
+            media = vlc_player.player.get_media()
+            self.assertIsNotNone(media)
+
+            # check media path
+            file_path = mrl_to_path(media.get_mrl())
+            self.assertEqual(file_path, temp / ERROR_BG_NAME)
+
+            # check there is no audio track
+            track = vlc_player.player.audio_get_track()
+            self.assertEqual(track, -1)
+
+            # assert the callbacks
+            vlc_player.callbacks["started_error"].assert_called_with(
+                self.playlist_entry4["id"]
+            )
+            vlc_player.callbacks["error"].assert_called_with(
+                self.playlist_entry4["id"], "File not found"
+            )
+
+            # check timing is always 0
+            self.assertEqual(vlc_player.get_timing(), 0)
+
+            # wait for the media to end
+            self.wait(vlc_player, lambda: not vlc_player.is_playing())
+
+            # assert the player is not playing anything
+            self.assertFalse(vlc_player.is_playing_this("transition"))
+            self.assertFalse(vlc_player.is_playing_this("song"))
+            self.assertFalse(vlc_player.is_playing_this("error"))
+            self.assertFalse(vlc_player.is_playing_this("idle"))
 
     @func_set_timeout(TIMEOUT)
     def test_pause(self):
@@ -490,6 +571,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("finished", MagicMock())
             vlc_player.set_callback("updated_timing", MagicMock())
 
@@ -537,6 +619,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -596,6 +679,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("finished", MagicMock())
 
             # pre assertions
@@ -635,6 +719,52 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             self.assertEqual(file_path, self.song2_path)
 
     @func_set_timeout(TIMEOUT)
+    def test_skip_error(self):
+        """Test to skip a playlist entry error screen."""
+        with self.get_instance() as (vlc_player, _, _):
+            # mock the callbacks
+            vlc_player.set_callback("started_transition", MagicMock())
+            vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
+            vlc_player.set_callback("finished", MagicMock())
+
+            # pre assertions
+            self.assertIsNone(vlc_player.entry)
+            self.assertIsNone(vlc_player.player.get_media())
+            self.assertEqual(vlc_player.player.get_state(), vlc.State.NothingSpecial)
+
+            # request initial playlist entry to play
+            vlc_player.set_playlist_entry(self.playlist_entry4)
+
+            # wait for the error screen to start
+            self.wait_is_playing(vlc_player, "error")
+
+            # request first playlist entry to stop
+            vlc_player.skip()
+
+            # check the song is stopped accordingly
+            vlc_player.callbacks["finished"].assert_called_with(
+                self.playlist_entry4["id"]
+            )
+
+            # request second playlist entry to play
+            vlc_player.set_playlist_entry(self.playlist_entry2)
+
+            # wait for the media to start
+            self.wait_is_playing(vlc_player, "song")
+
+            # post assertions for song
+            self.assertEqual(vlc_player.player.get_state(), vlc.State.Playing)
+
+            # check media exists
+            media = vlc_player.player.get_media()
+            self.assertIsNotNone(media)
+
+            # check media path
+            file_path = mrl_to_path(media.get_mrl())
+            self.assertEqual(file_path, self.song2_path)
+
+    @func_set_timeout(TIMEOUT)
     def test_rewind_song(self):
         """Test to rewind a playlist entry."""
         with self.get_instance(
@@ -647,6 +777,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("updated_timing", MagicMock())
 
             # pre assertions
@@ -691,6 +822,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assertions
             self.assertIsNone(vlc_player.entry)
@@ -726,6 +858,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("updated_timing", MagicMock())
 
             # pre assertions
@@ -775,6 +908,7 @@ class MediaPlayerVlcIntegrationTestCase(TestCasePollerKara):
             # mock the callbacks
             vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.set_callback("finished", MagicMock())
 
             # pre assertions

@@ -149,6 +149,19 @@ class TestCaseKara(TestCase):
             "use_instrumental": False,
         }
 
+        self.playlist_entry4 = {
+            "id": 45,
+            "song": {
+                "title": "Song 4",
+                "file_path": "nowhere",
+                "duration": 60,
+                "instrumental_file": None,
+                "instrumental_track": None,
+            },
+            "owner": "me",
+            "use_instrumental": False,
+        }
+
     def tearDown(self):
         self.kara_folder.cleanup()
 

@@ -27,6 +27,7 @@ from dakara_player.media_player.vlc import (
     UnavailableInstanceError,
     UnexpectedInstanceParameterError,
     VlcTooOldError,
+    get_error_media,
     get_idle_media,
     get_instance,
     get_metadata,
@@ -75,6 +76,7 @@ class BaseTestCase(TestCase):
 
         self.media_song = vlc.Media(self.song_file_path.as_uri())
         self.media_transition = vlc.Media((get_temp_dir() / "transition.png").as_uri())
+        self.media_error = vlc.Media((get_temp_dir() / "error.png").as_uri())
         self.media_idle = vlc.Media((get_temp_dir() / "idle.png").as_uri())
 
     @contextmanager
@@ -155,7 +157,7 @@ class MediaPlayerVlcTestCase(BaseTestCase):
         ):
             MediaPlayerVlc(Event(), Queue(), config={}, tempdir=Path("temp"))
 
-    def set_playlist_entry(self, vlc_player):
+    def set_playlist_entry(self, vlc_player, exists=True):
         """Set a playlist entry and make the player play it.
 
         Args:
@@ -163,11 +165,22 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             started (bool): If True, make the player play the song.
         """
         vlc_player.entry = self.entry
-        vlc_player.entry.load(
-            {"transition": get_temp_dir() / "transition.png"},
-            {"transition": 2},
-            {"transition": get_temp_dir() / "transition.ass"},
-        )
+        with patch.object(Path, "is_file", return_value=exists, autospec=True):
+            vlc_player.entry.load(
+                {
+                    "error": get_temp_dir() / "error.png",
+                    "transition": get_temp_dir() / "transition.png",
+                    "idle": get_temp_dir() / "idle.png",
+                },
+                {
+                    "error": 5,
+                    "transition": 2,
+                },
+                {
+                    "error": get_temp_dir() / "error.ass",
+                    "transition": get_temp_dir() / "transition.ass",
+                },
+            )
 
     def set_media(
         self, vlc_player: MediaPlayerVlc, what: str | None = None, started: bool = True
@@ -183,6 +196,11 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             )
             vlc_player.player.get_media.return_value = self.media_transition
             return self.media_transition
+
+        if what == "error":
+            set_metadata(self.media_error, {"started": started, "type": "error"})
+            vlc_player.player.get_media.return_value = self.media_error
+            return self.media_error
 
         # default to song
         set_metadata(
@@ -438,18 +456,19 @@ class MediaPlayerVlcTestCase(BaseTestCase):
                 logger.output, ["INFO:dakara_player.media_player.vlc:VLC 3.0.0 NoName"]
             )
 
+    @patch.object(MediaPlayerVlc, "generate_text", autospec=True)
     @patch.object(Path, "is_file")
-    def test_set_playlist_entry_error_file(self, mocked_is_file):
+    def test_set_playlist_entry_error_file(self, mocked_is_file, mocked_generate_text):
         """Test to set a playlist entry that does not exist."""
         with self.get_instance() as (vlc_player, (_, mocked_background_loader, _), _):
             # mock the system call
             mocked_is_file.return_value = False
             mocked_background_loader.backgrounds = {
-                "transition": get_temp_dir() / "transition.png"
+                "error": get_temp_dir() / "error.png",
+                "transition": get_temp_dir() / "transition.png",
             }
 
             # mock the callbacks
-            vlc_player.set_callback("could_not_play", MagicMock())
             vlc_player.set_callback("error", MagicMock())
 
             # pre assertions
@@ -459,15 +478,8 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             with self.assertLogs("dakara_player.media_player.base", "DEBUG") as logger:
                 vlc_player.set_playlist_entry(self.playlist_entry, autoplay=False)
 
-            # call assertions
-            mocked_is_file.assert_called_once_with()
-
             # post assertions
-            self.assertIsNone(vlc_player.entry)
-
-            # assert the callbacks
-            vlc_player.callbacks["could_not_play"].assert_called_with(self.id)
-            vlc_player.callbacks["error"].assert_called_with(self.id, "File not found")
+            self.assertIsNotNone(vlc_player.entry)
 
             # assert the effects on logs
             self.assertListEqual(
@@ -477,10 +489,19 @@ class MediaPlayerVlcTestCase(BaseTestCase):
                     f"screen for 'Song title' ({get_temp_dir() / 'transition.png'})",
                     "INFO:dakara_player.media_player.base:Setting up "
                     f"'Song title' ({get_temp_dir() / self.song_file_path})",
+                    "DEBUG:dakara_player.media_player.base:Setting up error "
+                    f"screen for 'Song title' ({get_temp_dir() / 'error.png'})",
                     "ERROR:dakara_player.media_player.base:File not found "
                     f"'{get_temp_dir() / self.song_file_path}'",
                 ],
             )
+
+            # assert the callbacks
+            vlc_player.callbacks["error"].assert_called_with(42, "File not found")
+
+            # assert the call
+            mocked_generate_text.assert_called_with(vlc_player, "error")
+            mocked_is_file.assert_called_once_with()
 
     @patch("dakara_player.media_player.vlc.set_metadata")
     @patch("dakara_player.media_player.vlc.get_metadata")
@@ -500,11 +521,12 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             # setup mocks
             mocked_is_file.return_value = True
             mocked_background_loader.backgrounds = {
-                "transition": get_temp_dir() / "transition.png"
+                "error": get_temp_dir() / "error.png",
+                "transition": get_temp_dir() / "transition.png",
+                "idle": get_temp_dir() / "idle.png",
             }
 
             # mock the callbacks
-            vlc_player.set_callback("could_not_play", MagicMock())
             vlc_player.set_callback("error", MagicMock())
 
             # pre assertions
@@ -516,13 +538,10 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             # post assertions
             self.assertEqual(vlc_player.entry.kara_folder_path, get_temp_dir())
             self.assertEqual(vlc_player.entry.playlist_entry, self.entry.playlist_entry)
-            self.assertEqual(len(vlc_player.entry.items), 2)
+            self.assertEqual(len(vlc_player.entry.items), 3)
+            self.assertIn("error", vlc_player.entry.items)
             self.assertIn("transition", vlc_player.entry.items)
             self.assertIn("song", vlc_player.entry.items)
-
-            # assert the callbacks
-            vlc_player.callbacks["could_not_play"].assert_not_called()
-            vlc_player.callbacks["error"].assert_not_called()
 
             # assert mocks
             mocked_is_file.assert_called_with()
@@ -589,9 +608,8 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             # assert call
             player.set_time.assert_not_called()
 
-    @patch.object(Path, "is_file", autospec=True, return_value=True)
     @patch.object(MediaPlayerVlc, "create_thread")
-    def test_handle_end_reached_transition(self, mocked_create_thread, mocked_is_file):
+    def test_handle_end_reached_transition(self, mocked_create_thread):
         """Test song end callback after a transition screen."""
         with self.get_instance() as (vlc_player, _, _):
             self.set_playlist_entry(vlc_player)
@@ -625,6 +643,26 @@ class MediaPlayerVlcTestCase(BaseTestCase):
     @patch.object(MediaPlayerVlc, "create_thread")
     def test_handle_end_reached_song(self, mocked_create_thread):
         """Test song end callback after a song."""
+        with self.get_instance() as (vlc_player, _, _):
+            self.set_playlist_entry(vlc_player)
+            self.set_media(vlc_player, "song")
+
+            # mock the call
+            vlc_player.set_callback("finished", MagicMock())
+
+            # call the method
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG"):
+                vlc_player.handle_end_reached("event")
+
+            assert_no_errors(vlc_player)
+
+            # assert the call
+            vlc_player.callbacks["finished"].assert_called_with(42)
+            mocked_create_thread.assert_not_called()
+
+    @patch.object(MediaPlayerVlc, "create_thread")
+    def test_handle_end_reached_error(self, mocked_create_thread):
+        """Test song end callback after an error screen."""
         with self.get_instance() as (vlc_player, _, _):
             self.set_playlist_entry(vlc_player)
             self.set_media(vlc_player, "song")
@@ -691,8 +729,9 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             vlc_player.callbacks["finished"].assert_not_called()
             mocked_create_thread.assert_not_called()
 
-    @patch.object(MediaPlayerVlc, "skip")
-    def test_handle_encountered_error(self, mocked_skip):
+    @patch.object(MediaPlayerVlc, "play", autospec=True)
+    @patch.object(MediaPlayerVlc, "generate_text", autospec=True)
+    def test_handle_encountered_error(self, mocked_generate_text, mocked_play):
         """Test error callback."""
         with self.get_instance() as (vlc_player, _, _):
             self.set_playlist_entry(vlc_player)
@@ -701,9 +740,15 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             # mock the call
             vlc_player.set_callback("error", MagicMock())
 
+            # pre-asserts
+            self.assertIsNone(vlc_player.entry.error_message)
+
             # call the method
             with self.assertLogs("dakara_player.media_player.vlc", "DEBUG") as logger:
                 vlc_player.handle_encountered_error("event")
+
+            # post-asserts
+            self.assertEqual(vlc_player.entry.error_message, "Unable to play")
 
             assert_no_errors(vlc_player)
 
@@ -711,18 +756,71 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             self.assertListEqual(
                 logger.output,
                 [
-                    "DEBUG:dakara_player.media_player.vlc:Error callback called",
+                    "DEBUG:dakara_player.media_player.vlc:Encountered error "
+                    "callback called",
                     "ERROR:dakara_player.media_player.vlc:Unable to play '{}'".format(
                         get_temp_dir() / self.song_file_path
                     ),
                 ],
             )
 
+            # assert the callbacks
+            vlc_player.callbacks["error"].assert_called_with(42, "Unable to play")
+
             # assert the call
-            vlc_player.callbacks["error"].assert_called_with(
-                42, "Unable to play current song"
+            mocked_generate_text.assert_called_with(vlc_player, "error")
+            mocked_play.assert_called_with(vlc_player, "error")
+
+    @patch.object(MediaPlayerVlc, "play", autospec=True)
+    @patch.object(MediaPlayerVlc, "generate_text", autospec=True)
+    def test_handle_encountered_error_twice(self, mocked_generate_text, mocked_play):
+        """Test error callback called twice."""
+        with self.get_instance() as (vlc_player, _, _):
+            self.set_playlist_entry(vlc_player)
+            self.set_media(vlc_player, "song")
+
+            # mock the call
+            vlc_player.set_callback("error", MagicMock())
+
+            # call the method once
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG"):
+                vlc_player.handle_encountered_error("event")
+
+            # post-asserts
+            self.assertEqual(vlc_player.entry.error_message, "Unable to play")
+
+            # alter outcome and reset mocks
+            vlc_player.entry.error_message = "already called"
+            mocked_generate_text.reset_mock()
+            mocked_play.reset_mock()
+            vlc_player.callbacks["error"].reset_mock()
+
+            # call the method a second time
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG") as logger:
+                vlc_player.handle_encountered_error("event")
+
+            # post-asserts
+            self.assertNotEqual(vlc_player.entry.error_message, "Unable to play")
+
+            assert_no_errors(vlc_player)
+
+            # assert effect on logs
+            self.assertListEqual(
+                logger.output,
+                [
+                    "DEBUG:dakara_player.media_player.vlc:Encountered error callback "
+                    "called",
+                    "DEBUG:dakara_player.media_player.vlc:Callback discarded as an "
+                    "error was already captured for this playlist entry",
+                ],
             )
-            mocked_skip.assert_called_with()
+
+            # assert the callbacks
+            vlc_player.callbacks["error"].assert_not_called()
+
+            # assert the call
+            mocked_generate_text.assert_not_called()
+            mocked_play.assert_not_called()
 
     @patch.object(MediaPlayerVlc, "get_timing")
     def test_handle_playing_resumed(self, mocked_get_timing):
@@ -733,6 +831,9 @@ class MediaPlayerVlcTestCase(BaseTestCase):
 
             # mock the call
             vlc_player.set_callback("resumed", MagicMock())
+            vlc_player.set_callback("started_transition", MagicMock())
+            vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             mocked_get_timing.return_value = 25
 
             # call the method
@@ -752,16 +853,22 @@ class MediaPlayerVlcTestCase(BaseTestCase):
 
             # assert the call
             vlc_player.callbacks["resumed"].assert_called_with(42, 25)
+            vlc_player.callbacks["started_transition"].assert_not_called()
+            vlc_player.callbacks["started_song"].assert_not_called()
+            vlc_player.callbacks["started_error"].assert_not_called()
 
     def test_handle_playing_transition_starts(self):
-        """Test playing callback when transition starts."""
+        """Test playing callback when transition screen starts."""
 
         with self.get_instance() as (vlc_player, _, _):
             self.set_playlist_entry(vlc_player)
             media = self.set_media(vlc_player, "transition", started=False)
 
             # mock the call
+            vlc_player.set_callback("resumed", MagicMock())
             vlc_player.set_callback("started_transition", MagicMock())
+            vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
             vlc_player.player.get_media.return_value = media
 
             # pre assert
@@ -787,7 +894,10 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             self.assertTrue(get_metadata(media)["started"])
 
             # assert the call
+            vlc_player.callbacks["resumed"].assert_not_called()
             vlc_player.callbacks["started_transition"].assert_called_with(42)
+            vlc_player.callbacks["started_song"].assert_not_called()
+            vlc_player.callbacks["started_error"].assert_not_called()
 
     def test_handle_playing_song_starts(self):
         """Test playing callback when song starts."""
@@ -796,7 +906,10 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             media = self.set_media(vlc_player, "song", started=False)
 
             # mock the call
+            vlc_player.set_callback("resumed", MagicMock())
+            vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # pre assert
             self.assertFalse(get_metadata(media)["started"])
@@ -821,7 +934,10 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             self.assertTrue(get_metadata(media)["started"])
 
             # assert the call
+            vlc_player.callbacks["resumed"].assert_not_called()
+            vlc_player.callbacks["started_transition"].assert_not_called()
             vlc_player.callbacks["started_song"].assert_called_with(42)
+            vlc_player.callbacks["started_error"].assert_not_called()
 
     def test_handle_playing_song_starts_track_id(self):
         """Test playing callback when media starts with requested track ID."""
@@ -832,7 +948,10 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             update_metadata(media, {"track_id_audio": 99})
 
             # mock the call
+            vlc_player.set_callback("resumed", MagicMock())
+            vlc_player.set_callback("started_transition", MagicMock())
             vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
 
             # call the method
             with self.assertLogs("dakara_player.media_player.vlc", "DEBUG") as logger:
@@ -853,8 +972,52 @@ class MediaPlayerVlcTestCase(BaseTestCase):
             )
 
             # assert the call
+            vlc_player.callbacks["resumed"].assert_not_called()
+            vlc_player.callbacks["started_transition"].assert_not_called()
             vlc_player.callbacks["started_song"].assert_called_with(42)
+            vlc_player.callbacks["started_error"].assert_not_called()
             mocked_player.audio_set_track.assert_called_with(99)
+
+    def test_handle_playing_error_starts(self):
+        """Test playing callback when error screen starts."""
+        with self.get_instance() as (vlc_player, _, _):
+            self.set_playlist_entry(vlc_player)
+            media = self.set_media(vlc_player, "error", started=False)
+            vlc_player.entry.error_message = "error message"
+
+            # mock the call
+            vlc_player.set_callback("resumed", MagicMock())
+            vlc_player.set_callback("started_transition", MagicMock())
+            vlc_player.set_callback("started_song", MagicMock())
+            vlc_player.set_callback("started_error", MagicMock())
+
+            # pre assert
+            self.assertFalse(get_metadata(media)["started"])
+
+            # call the method
+            with self.assertLogs("dakara_player.media_player.vlc", "DEBUG") as logger:
+                vlc_player.handle_playing("event")
+
+            # post assert
+            self.assertTrue(get_metadata(media)["started"])
+
+            assert_no_errors(vlc_player)
+
+            # assert effect on logs
+            self.assertListEqual(
+                logger.output,
+                [
+                    "DEBUG:dakara_player.media_player.vlc:Playing callback called",
+                    "INFO:dakara_player.media_player.vlc:Playing error screen for "
+                    "'Song title'",
+                ],
+            )
+
+            # assert the call
+            vlc_player.callbacks["resumed"].assert_not_called()
+            vlc_player.callbacks["started_transition"].assert_not_called()
+            vlc_player.callbacks["started_song"].assert_not_called()
+            vlc_player.callbacks["started_error"].assert_called_with(42)
 
     def test_handle_playing_idle_starts(self):
         """Test playing callback when idle screen starts."""
@@ -930,6 +1093,7 @@ class MediaPlayerVlcTestCase(BaseTestCase):
         with self.get_instance(
             {
                 "backgrounds": {
+                    "error_background_name": "custom_error.png",
                     "transition_background_name": "custom_transition.png",
                     "idle_background_name": "custom_idle.png",
                 }
@@ -943,6 +1107,7 @@ class MediaPlayerVlcTestCase(BaseTestCase):
                 package="dakara_player.resources.backgrounds",
                 directory=Path("directory") / "player" / "backgrounds",
                 filenames={
+                    "error": "custom_error.png",
                     "transition": "custom_transition.png",
                     "idle": "custom_idle.png",
                 },
@@ -952,23 +1117,21 @@ class MediaPlayerVlcTestCase(BaseTestCase):
         """Test to instanciate with default durations."""
         with self.get_instance() as (vlc_player, _, _):
             # assert the instance
-            self.assertDictEqual(
-                vlc_player.durations,
-                {"transition": 10, "rewind_fast_forward": 10},
-            )
+            self.assertEqual(vlc_player.durations["error"], 5)
+            self.assertEqual(vlc_player.durations["transition"], 10)
 
     def test_custom_durations(self):
         """Test to instanciate with custom durations."""
-        with self.get_instance({"durations": {"transition_duration": 5}}) as (
+        with self.get_instance(
+            {"durations": {"error_duration": 10, "transition_duration": 5}}
+        ) as (
             vlc_player,
             _,
             _,
         ):
             # assert the instance
-            self.assertDictEqual(
-                vlc_player.durations,
-                {"transition": 5, "rewind_fast_forward": 10},
-            )
+            self.assertEqual(vlc_player.durations["error"], 10)
+            self.assertEqual(vlc_player.durations["transition"], 5)
 
     @patch("dakara_player.media_player.base.PLAYER_CLOSING_DURATION", 0)
     @patch.object(MediaPlayerVlc, "stop_player")
@@ -1273,6 +1436,14 @@ class TestMediaPlayerEntryVlc:
                 "Unable to find requested instrumental track 1",
             ),
         ]
+
+    def test_get_error_media(self, media_player_entry):
+        """Test to get a transition."""
+        error = get_error_media(media_player_entry.items["error"], [])
+
+        assert error is not None
+        assert error.get_mrl() == (get_temp_dir() / "error.png").as_uri()
+        assert get_metadata(error) == {"type": "error", "started": False}
 
 
 def test_get_idle_media(idle):

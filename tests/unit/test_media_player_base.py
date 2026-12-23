@@ -25,9 +25,10 @@ class TestMediaPlayerEntry:
 
         assert entry is not None
         assert entry.is_loaded()
-        assert len(entry.items.keys()) == 2
+        assert len(entry.items.keys()) == 3
         assert "transition" in entry.items
         assert "song" in entry.items
+        assert "error" in entry.items
 
     def test_get_transition(
         self, playlist_entry, backgrounds, durations, text_screens, caplog
