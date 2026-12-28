@@ -3,7 +3,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Event
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from packaging.version import Version
 
@@ -281,6 +281,60 @@ class MediaPlayerMpvOldTestCase(MediaPlayerMpvModelTestCase):
     """Test the old mpv player class unitary."""
 
     mpv_player_class = MediaPlayerMpvOld
+
+    def get_player_without_transition(self):
+        player, (mpv, backgrounds, _), _ = self.get_instance(
+            {"kara_folder": get_temp_dir(), "durations": {"transition_duration": 0}}
+        )
+        backgrounds.backgrounds = {
+            "transition": get_temp_dir() / "transition.png",
+            "error": get_temp_dir() / "error.png",
+        }
+        events = MagicMock()
+        events.attach_mock(mpv.play, "play")
+        player.set_callback("started_transition", events.started_transition)
+        player.set_callback("error", events.error)
+        return player, events
+
+    @patch.object(Path, "is_file", return_value=True)
+    def test_zero_transition(self, mocked_is_file):
+        """Notify the server before starting the song without a transition."""
+        player, events = self.get_player_without_transition()
+        with patch.object(player, "generate_text") as generate_text:
+            player.set_playlist_entry(self.playlist_entry)
+
+        generate_text.assert_not_called()
+        self.assertEqual(
+            events.mock_calls,
+            [call.started_transition(self.id), call.play(str(self.song_file_path))],
+        )
+
+    @patch.object(Path, "is_file", return_value=False)
+    def test_zero_transition_missing_file(self, mocked_is_file):
+        """Prepare the error screen before starting it directly."""
+        player, events = self.get_player_without_transition()
+        with patch.object(player, "generate_text", events.generate_text):
+            player.set_playlist_entry(self.playlist_entry)
+
+        self.assertEqual(
+            events.mock_calls,
+            [
+                call.started_transition(self.id),
+                call.generate_text("error"),
+                call.error(self.id, "File not found"),
+                call.play(str(get_temp_dir() / "error.png")),
+            ],
+        )
+
+    @patch.object(Path, "is_file", return_value=True)
+    def test_zero_transition_no_autoplay(self, mocked_is_file):
+        """Preparing an entry must not report or start playback."""
+        player, events = self.get_player_without_transition()
+        with patch.object(player, "generate_text") as generate_text:
+            player.set_playlist_entry(self.playlist_entry, autoplay=False)
+
+        generate_text.assert_not_called()
+        self.assertEqual(events.mock_calls, [])
 
     @patch.object(MediaPlayerMpv, "is_available", return_value=False, autospec=True)
     def test_init_unavailable(self, mocked_is_available):

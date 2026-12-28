@@ -400,25 +400,33 @@ class MediaPlayer(Worker, ABC):
 
         Args:
             playlist_entry: Playlist entry object.
-            autoplay: If `True`, start to play transition screen as soon as
-                possible.
+            autoplay: If `True`, start playback immediately, skipping the
+                transition screen if its duration is zero.
         """
         entry = MediaPlayerEntry(self.kara_folder_path, playlist_entry)
         entry.load(self.background_loader.backgrounds, self.durations, self.text_paths)
 
         self.entry = entry
-        self.generate_text("transition")
+        skip_transition = self.durations["transition"] == 0
+        if not skip_transition:
+            self.generate_text("transition")
 
         self.set_playlist_entry_player(playlist_entry)
 
-        # start playing transition right away if requested
         if autoplay:
-            self.play("transition")
+            if skip_transition:
+                # The server needs this event to mark the entry as playing.
+                self.callbacks["started_transition"](entry.id)
+            else:
+                self.play("transition")
 
         # generate error screen text and notify server immediately if needed
         if entry.error_message:
             self.generate_text("error")
             self.callbacks["error"](entry.id, entry.error_message)
+
+        if autoplay and skip_transition:
+            self.play("error" if entry.error_message else "song")
 
     def set_playlist_entry_player(self, playlist_entry: PlaylistEntryType) -> None:
         """Prepare player for new playlist entry.

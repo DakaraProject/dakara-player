@@ -34,6 +34,7 @@
 ### Added
 
 - Display an error screen if a song cannot play.
+- Set `transition_duration` to `0` to skip the transition screen between songs.
 
 ### Fixed
 
