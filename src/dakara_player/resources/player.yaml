@@ -130,10 +130,11 @@ player:
 
   # Parameters for durations
   durations:
-    # Duration of the transition screen between two songs in seconds, won't work
-    # if the background file is a video.
-    # Default is 2 seconds.
-    # transition_duration: 2
+    # Duration of the transition screen between two songs in seconds.
+    # Set to 0 to skip the screen. A video background may ignore a
+    # positive duration.
+    # Default is 5 seconds.
+    # transition_duration: 5
 
     # Interval of the jump when rewinding or advancing a media.
     # Default is 10 seconds.
